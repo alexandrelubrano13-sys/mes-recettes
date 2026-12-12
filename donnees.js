@@ -15,9 +15,11 @@
   var PERSONNES_DEFAUT = 2;
 
   var F_RECETTES = 'Recettes', F_PLANNING = 'Planning', F_RAYONS = 'Rayons', F_PLACARD = 'Placard',
-      F_REGLAGES = 'Réglages', F_HISTORIQUE = 'Historique';
-  var ONGLETS = [F_RECETTES, F_PLANNING, F_RAYONS, F_PLACARD, F_REGLAGES, F_HISTORIQUE];
-  var COL_RECETTES = ['id', 'url', 'nom', 'image', 'portions', 'temps', 'ingredients', 'etapes', 'ajouteeLe', 'note'];
+      F_REGLAGES = 'Réglages', F_HISTORIQUE = 'Historique', F_COURSES = 'Courses';
+  var ONGLETS = [F_RECETTES, F_PLANNING, F_RAYONS, F_PLACARD, F_REGLAGES, F_HISTORIQUE, F_COURSES];
+  var COL_RECETTES = ['id', 'url', 'nom', 'image', 'portions', 'temps', 'ingredients', 'etapes', 'ajouteeLe', 'note', 'favori', 'etoiles', 'categories'];
+  /* Colonne de chaque champ modifiable d'une recette */
+  var COLONNE = { nom: 'C', image: 'D', portions: 'E', temps: 'F', ingredients: 'G', etapes: 'H', note: 'J', favori: 'K', etoiles: 'L', categories: 'M' };
 
   /* ---------------------------------------------------------------- Modèles de magasin
      Rayons dans l'ordre du parcours : nom, emoji, mots-clés (sans accents, en minuscules).
@@ -114,6 +116,64 @@
     t = String(t || '');
     var m = t.match(/[?&]foyer=([\w-]{20,})/) || t.match(/\/spreadsheets\/d\/([\w-]{20,})/) || t.trim().match(/^([\w-]{25,})$/);
     return m ? m[1] : '';
+  }
+
+  /* ---------------------------------------------------------------- Lecture d'une ligne d'ingrédient (saisie à la main)
+     Même code que le Lecteur de recettes. */
+  var normaliser_ = normaliser;
+  /* « 120 g Lentilles vertes » (HelloFresh), « 200 g de farine », « 2 cuillères à soupe d'huile » (Marmiton, Cuisine AZ…)
+     → { qte: 120, unite: 'g', nom: 'Lentilles vertes' } */
+  var FRACTIONS = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 0.125 };
+  var UNITES_LONGUES = [
+    [/^cuill[eè]res?\s+(?:a|à)\s+soupe(?![a-zà-ÿ])/i, 'cs'], [/^c\.?\s?(?:a|à)\.?\s?s\.?(?=\s)/i, 'cs'], [/^cs(?![a-zà-ÿ])/i, 'cs'],
+    [/^cuill[eè]res?\s+(?:a|à)\s+caf[eé](?![a-zà-ÿ])/i, 'cc'], [/^c\.?\s?(?:a|à)\.?\s?c\.?(?=\s)/i, 'cc'], [/^cc(?![a-zà-ÿ])/i, 'cc'],
+    [/^verres?(?![a-zà-ÿ])/i, 'verre(s)'], [/^tasses?(?![a-zà-ÿ])/i, 'tasse(s)'], [/^pinc[eé]es?(?![a-zà-ÿ])/i, 'pincée(s)'],
+    [/^gousses?(?![a-zà-ÿ])/i, 'gousse(s)'], [/^tranches?(?![a-zà-ÿ])/i, 'tranche(s)'], [/^bottes?(?![a-zà-ÿ])/i, 'botte(s)'],
+    [/^brins?(?![a-zà-ÿ])/i, 'brin(s)'], [/^feuilles?(?![a-zà-ÿ])/i, 'feuille(s)'], [/^bo[iî]tes?(?![a-zà-ÿ])/i, 'boîte(s)'],
+    [/^sachets?(?![a-zà-ÿ])/i, 'sachet(s)'], [/^paquets?(?![a-zà-ÿ])/i, 'paquet(s)'], [/^pots?(?![a-zà-ÿ])/i, 'pot(s)'],
+    [/^rouleaux?(?![a-zà-ÿ])/i, 'rouleau(x)'], [/^filets?(?![a-zà-ÿ])(?=\s+(?:de|d'|d’))/i, 'filet(s)'], [/^morceaux?(?![a-zà-ÿ])/i, 'morceau(x)'],
+    [/^litres?(?![a-zà-ÿ])/i, 'l'], [/^kilos?(?![a-zà-ÿ])/i, 'kg'], [/^grammes?(?![a-zà-ÿ])/i, 'g'], [/^bouteilles?(?![a-zà-ÿ])/i, 'bouteille(s)'],
+    [/^(kg|g|mg|l|dl|cl|ml)(?![a-zà-ÿ])\.?/i, null]
+  ];
+  function lireIngredient_(texte) {
+    var t = String(texte).replace(/\s+/g, ' ').trim();
+    if (!t) return { qte: null, unite: '', nom: '', brut: '' };
+    var m = t.match(/^selon (?:le|votre) go[uû]t\s+(.*)$/i);
+    if (m) return { qte: null, unite: 'selon le goût', nom: nomPropre_(m[1]), brut: t };
+    m = t.match(/^(\d+\s+\d+\s*\/\s*\d+|\d+\s*\/\s*\d+|\d+(?:[.,]\d+)?\s*[½¼¾⅓⅔⅛]?|[½¼¾⅓⅔⅛])\s*(.*)$/);
+    if (!m) return { qte: null, unite: '', nom: nomPropre_(t), brut: t };
+    var qte = nombre_(m[1]), reste = m[2];
+    for (var i = 0; i < UNITES_LONGUES.length; i++) {
+      var u = reste.match(UNITES_LONGUES[i][0]);
+      if (u) {
+        var unite = UNITES_LONGUES[i][1] || u[1].toLowerCase();
+        return { qte: qte, unite: unite, nom: nomPropre_(reste.slice(u[0].length)), brut: t };
+      }
+    }
+    var v = reste.match(/^(\S+)\s+(.+)$/);
+    if (v && estUnite_(v[1])) return { qte: qte, unite: v[1], nom: nomPropre_(v[2]), brut: t };
+    return { qte: qte, unite: '', nom: nomPropre_(reste), brut: t };
+  }
+  /* « de farine » → « Farine » ; « d'huile d'olive » → « Huile d'olive » */
+  function nomPropre_(n) {
+    n = String(n || '').replace(/^\s*(?:de |d'|d’|des |du )/i, '').replace(/^\s*(?:de la |de l'|de l’)/i, '').trim();
+    n = n.replace(/\s*\((?:facultatif|optionnel)\)\s*$/i, '').trim();
+    return n ? n.charAt(0).toUpperCase() + n.slice(1) : '';
+  }
+  function nombre_(s) {
+    s = String(s).trim();
+    var f = s.match(/^(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)$/);
+    if (f) return Number(f[1] || 0) + Number(f[2]) / Number(f[3]);
+    s = s.replace(/\s+/g, '');
+    var frac = 0, dernier = s.slice(-1);
+    if (FRACTIONS[dernier] !== undefined) { frac = FRACTIONS[dernier]; s = s.slice(0, -1); }
+    return (s ? parseFloat(s.replace(',', '.')) : 0) + frac;
+  }
+  function estUnite_(u) {
+    var n = normaliser_(u);
+    if (['g', 'kg', 'mg', 'ml', 'cl', 'dl', 'l', 'cc', 'cs', 'c.c.', 'c.s.', 'c.a.c', 'c.a.s'].indexOf(n) >= 0) return true;
+    if (/\(s\)$/.test(n)) return true;
+    return /^(piece|paquet|sachet|pot|boite|botte|tranche|gousse|feuille|brin|tige|bouquet|tasse|verre|portion|barquette|boule|bocal|flacon|tube|pincee|cuillere)s?$/.test(n);
   }
 
   /* ---------------------------------------------------------------- Lecteur de recettes (Apps Script) */
@@ -277,7 +337,8 @@
   }
   function contenuInitial(t) {
     if (t === F_RECETTES) return [COL_RECETTES];
-    if (t === F_PLANNING) return [['date', 'id', 'personnes']];
+    if (t === F_PLANNING) return [['date', 'id', 'personnes', 'repas']];
+    if (t === F_COURSES) return [['type', 'cle', 'valeur', 'nom', 'quantite', 'maj']];
     if (t === F_RAYONS) return [['Rayon', 'Emoji', 'Mots-clés (séparés par des virgules)']].concat(MODELES[MODELE_DEFAUT]);
     if (t === F_PLACARD) return [['Toujours à la maison (exclu des courses par défaut)']].concat(PLACARD_DEFAUT.map(function (p) { return [p]; }));
     if (t === F_HISTORIQUE) return [['date', 'id', 'nom', 'personnes']];
@@ -333,18 +394,37 @@
   function ligneRecette(l) {
     return {
       id: texte(l[0]), url: texte(l[1]), nom: texte(l[2]), image: texte(l[3]), portions: Number(l[4]) || 2, temps: texte(l[5]),
-      ingredients: jsonSur(l[6], []), etapes: jsonSur(l[7], []), ajouteeLe: horodatage(l[8]), note: texte(l[9])
+      ingredients: jsonSur(l[6], []), etapes: jsonSur(l[7], []), ajouteeLe: horodatage(l[8]), note: texte(l[9]),
+      favori: texte(l[10]) === 'oui', etoiles: Math.max(0, Math.min(5, Number(l[11]) || 0)),
+      categories: texte(l[12]).split(',').map(function (x) { return x.trim(); }).filter(String)
     };
   }
-  function lignePlanning(l) { return { date: dateTexte(l[0]), id: texte(l[1]), personnes: Number(l[2]) || PERSONNES_DEFAUT }; }
+  function lignePlanning(l) {
+    return { date: dateTexte(l[0]), id: texte(l[1]), personnes: Number(l[2]) || PERSONNES_DEFAUT, repas: texte(l[3]) === 'midi' ? 'midi' : 'soir' };
+  }
+  /* Onglet Courses : ce qui est partagé entre les téléphones du foyer
+     libre = article ajouté à la main ; pris = mis dans le caddie ; achat = à acheter oui/non choisi à la main ;
+     exclu = repas pas pris en compte dans la liste */
+  function lireCoursesLignes(v) {
+    var c = { pris: {}, achat: {}, exclu: {}, libres: [] };
+    v.forEach(function (l) {
+      var type = texte(l[0]), cle = texte(l[1]), val = texte(l[2]);
+      if (!cle) return;
+      if (type === 'libre') c.libres.push({ id: cle, nom: texte(l[3]), qte: texte(l[4]), ajoute: texte(l[5]) });
+      else if (type === 'pris' && val) c.pris[cle] = true;
+      else if (type === 'exclu' && val) c.exclu[cle] = true;
+      else if (type === 'achat' && val) c.achat[cle] = val === 'oui';
+    });
+    return c;
+  }
   function donnees() {
     return preparer().then(function () {
-      var r = [plage(F_RECETTES, 'A2:J'), plage(F_PLANNING, 'A2:C'), plage(F_RAYONS, 'A2:C'), plage(F_PLACARD, 'A2:A'),
-        plage(F_REGLAGES, 'A2:B'), plage(F_HISTORIQUE, 'A2:D')];
+      var r = [plage(F_RECETTES, 'A2:M'), plage(F_PLANNING, 'A2:D'), plage(F_RAYONS, 'A2:C'), plage(F_PLACARD, 'A2:A'),
+        plage(F_REGLAGES, 'A2:B'), plage(F_HISTORIQUE, 'A2:D'), plage(F_COURSES, 'A2:F')];
       return gapi('GET', SHEETS + '/' + CTX.id + '/values:batchGet?' + r.map(function (x) { return 'ranges=' + encodeURIComponent(x); }).join('&') + '&' + BRUT);
     }).then(function (j) {
       var v = (j.valueRanges || []).map(function (x) { return x.values || []; });
-      while (v.length < 6) v.push([]);
+      while (v.length < 7) v.push([]);
       var reg = {};
       v[4].forEach(function (l) { if (texte(l[0])) reg[texte(l[0])] = texte(l[1]); });
       var limite = isoDe(new Date(Date.now() - 183 * 86400000)), c = Auth.compte() || {};
@@ -360,6 +440,8 @@
         rayons: v[2].filter(function (l) { return texte(l[0]); }).map(rayonObjet),
         placard: v[3].map(function (l) { return normaliser(l[0]); }).filter(String),
         personnesDefaut: Number(reg.personnesDefaut) || PERSONNES_DEFAUT,
+        anniversaires: jsonSur(reg.anniversaires, []),
+        courses: lireCoursesLignes(v[6]),
         modeles: Object.keys(MODELES)
       };
     });
@@ -383,9 +465,11 @@
   function ecrirePlanning(liste) {
     var lignes = (liste || []).filter(function (p) { return p && p.date && p.id; })
       .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; })
-      .map(function (p) { return [String(p.date), String(p.id), Number(p.personnes) || PERSONNES_DEFAUT]; });
-    return viderPlage(F_PLANNING, 'A2:C').then(function () {
-      return lignes.length ? ecrireValeurs(F_PLANNING, 'A2:C' + (lignes.length + 1), lignes) : null;
+      .map(function (p) { return [String(p.date), String(p.id), Number(p.personnes) || PERSONNES_DEFAUT, p.repas === 'midi' ? 'midi' : 'soir']; });
+    return viderPlage(F_PLANNING, 'A2:D').then(function () {
+      var data = [{ range: plage(F_PLANNING, 'D1'), values: [['repas']] }];
+      if (lignes.length) data.push({ range: plage(F_PLANNING, 'A2:D' + (lignes.length + 1)), values: lignes });
+      return ecrirePlusieurs(data);
     });
   }
   function ecrireReglages(o) {
@@ -423,7 +507,7 @@
     supprimerRecette: function (id) {
       id = String(id);
       return supprimerLignes(F_RECETTES, 'A2:A', function (l) { return texte(l[0]) === id; })
-        .then(function () { return lireValeurs(F_PLANNING, 'A2:C'); })
+        .then(function () { return lireValeurs(F_PLANNING, 'A2:D'); })
         .then(function (l) {
           var p = l.filter(function (x) { return texte(x[0]) && texte(x[1]); }).map(lignePlanning);
           var reste = p.filter(function (x) { return x.id !== id; });
@@ -440,16 +524,73 @@
     retirerCuisine: function (date, id) {
       return supprimerLignes(F_HISTORIQUE, 'A2:B', function (x) { return dateTexte(x[0]) === String(date) && texte(x[1]) === String(id); });
     },
-    enregistrerNote: function (id, note) {
+    enregistrerNote: function (id, note) { return OPERATIONS.majRecette(id, { note: String(note || '').slice(0, 2000) }); },
+    /* Recette écrite à la main (ou copie) : ajoutée en bas de l'onglet Recettes */
+    ajouterRecette: function (rec) {
+      return lireValeurs(F_RECETTES, 'A2:A').then(function (ids) {
+        if (ids.some(function (l) { return texte(l[0]) === rec.id; })) return null;
+        return ecrirePlusieurs([{ range: plage(F_RECETTES, 'K1:M1'), values: [['favori', 'etoiles', 'categories']] }]).then(function () {
+          return ajouterLignes(F_RECETTES, 'A:M', [[rec.id, rec.url || '', rec.nom, rec.image || '', Number(rec.portions) || 2, rec.temps || '',
+            JSON.stringify(rec.ingredients || []), JSON.stringify(rec.etapes || []), horodatageTexte(new Date()), rec.note || '',
+            rec.favori ? 'oui' : '', rec.etoiles || '', (rec.categories || []).join(', ')]]);
+        });
+      });
+    },
+    /* Modifie certains champs d'une recette : { nom, image, portions, temps, ingredients, etapes, note, favori, etoiles, categories } */
+    majRecette: function (id, champs) {
       return lireValeurs(F_RECETTES, 'A2:A').then(function (l) {
         var i = -1;
         l.forEach(function (x, k) { if (i < 0 && texte(x[0]) === String(id)) i = k; });
-        if (i < 0) return null;   /* recette supprimée entre-temps */
-        return ecrirePlusieurs([
-          { range: plage(F_RECETTES, 'J1'), values: [['note']] },
-          { range: plage(F_RECETTES, 'J' + (i + 2)), values: [[String(note || '').slice(0, 2000)]] }
-        ]);
+        if (i < 0) return null;
+        var data = [{ range: plage(F_RECETTES, 'J1:M1'), values: [['note', 'favori', 'etoiles', 'categories']] }];
+        Object.keys(champs || {}).forEach(function (k) {
+          if (!COLONNE[k]) return;
+          var v = champs[k];
+          if (k === 'ingredients' || k === 'etapes') v = JSON.stringify(v || []);
+          else if (k === 'favori') v = v ? 'oui' : '';
+          else if (k === 'categories') v = (v || []).join(', ');
+          else if (k === 'portions' || k === 'etoiles') v = Number(v) || '';
+          else v = String(v == null ? '' : v).slice(0, 49000);
+          data.push({ range: plage(F_RECETTES, COLONNE[k] + (i + 2)), values: [[v]] });
+        });
+        return ecrirePlusieurs(data);
       });
+    },
+    /* Une ligne de l'onglet Courses : valeur vide = on l'enlève */
+    marquerCourse: function (type, cle, valeur, nom, qte) {
+      return lireValeurs(F_COURSES, 'A2:B').then(function (l) {
+        var lignes = [];
+        l.forEach(function (x, k) { if (texte(x[0]) === type && texte(x[1]) === cle) lignes.push(k); });
+        var maj = horodatageTexte(new Date());
+        if (!valeur) {
+          if (!lignes.length) return null;
+          return majFeuille(CTX.id, lignes.reverse().map(function (k) {
+            return { deleteDimension: { range: { sheetId: CTX.onglets[F_COURSES], dimension: 'ROWS', startIndex: k + 1, endIndex: k + 2 } } };
+          }));
+        }
+        var ligne = [type, cle, String(valeur), nom || '', qte || '', maj];
+        if (lignes.length) return ecrireValeurs(F_COURSES, 'A' + (lignes[0] + 2) + ':F' + (lignes[0] + 2), [ligne]);
+        return ajouterLignes(F_COURSES, 'A:F', [ligne]);
+      });
+    },
+    /* Nouvelle liste : on oublie ce qui a été coché et les articles libres déjà pris */
+    viderCourses: function () {
+      return lireValeurs(F_COURSES, 'A2:C').then(function (l) {
+        var pris = {};
+        l.forEach(function (x) { if (texte(x[0]) === 'pris' && texte(x[2])) pris[texte(x[1])] = true; });
+        var req = [];
+        for (var k = l.length - 1; k >= 0; k--) {
+          var t = texte(l[k][0]);
+          if (t === 'pris' || t === 'achat' || t === 'exclu' || (t === 'libre' && pris['libre|' + texte(l[k][1])])) {
+            req.push({ deleteDimension: { range: { sheetId: CTX.onglets[F_COURSES], dimension: 'ROWS', startIndex: k + 1, endIndex: k + 2 } } });
+          }
+        }
+        return req.length ? majFeuille(CTX.id, req) : null;
+      });
+    },
+    enregistrerReglage: function (cle, valeur) {
+      var o = {}; o[cle] = typeof valeur === 'string' ? valeur : JSON.stringify(valeur);
+      return ecrireReglages(o);
     },
     enregistrerPersonnesDefaut: function (n) {
       return ecrireReglages({ personnesDefaut: Math.max(1, Math.min(12, Number(n) || PERSONNES_DEFAUT)) });
@@ -467,7 +608,10 @@
   function sauverFile() { ecrire('file', file.length ? file : null); }
   function mettreEnFile(nom, args) {
     var dernier = file[file.length - 1];
-    if (nom === 'enregistrerPlanning' && dernier && dernier.nom === nom && dernier !== actif && dernier.sheet === idSheet()) dernier.args = args;
+    var remplace = dernier && dernier !== actif && dernier.nom === nom && dernier.sheet === idSheet() &&
+      (nom === 'enregistrerPlanning' || nom === 'enregistrerRayons' || nom === 'enregistrerPlacard' ||
+       (nom === 'marquerCourse' && dernier.args[0] === args[0] && dernier.args[1] === args[1]));
+    if (remplace) dernier.args = args;
     else file.push({ nom: nom, args: args, sheet: idSheet() });
     sauverFile();
     return viderFile();
@@ -559,6 +703,8 @@
     rejoindreFoyer: rejoindreFoyer,
     quitterFoyer: quitterFoyer,
     estEcriture: function (nom) { return !!OPERATIONS[nom]; },
+    lireCourses: function () { return lireValeurs(F_COURSES, 'A2:F').then(lireCoursesLignes); },
+    lireIngredient: lireIngredient_,
     ecrire: function (nom, args) { return mettreEnFile(nom, args); },
     viderFile: viderFile,
     attente: function () { return file.length; },

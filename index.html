@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-theme="auto">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Mes recettes</title>
 <meta name="description" content="Mes recettes, ma semaine de repas et ma liste de courses rangée dans l’ordre des rayons.">
-<meta name="theme-color" content="#2e7d32">
+<meta name="theme-color" content="#24415E">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Recettes">
@@ -14,248 +14,457 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icones/icone-192.png">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
 <style>
+  /* ---------- Couleurs (assorties à l'icône) : clair / sombre ---------- */
   :root {
-    --fond: #faf7f0; --carte: #ffffff; --texte: #2b2a26; --doux: #77736a; --ligne: #e8e2d4;
-    --vert: #2e7d32; --vert-clair: #e7f2e3; --orange: #e8772e; --rouge: #c62828;
+    --fond: #FBF6EE; --carte: #FFFFFF; --carte2: #F4EEE3; --texte: #24303C; --doux: #6E695F; --pale: #A8A193; --ligne: #ECE4D5;
+    --prim: #24415E; --prim-txt: #FFFFFF; --prim-clair: #E4ECF4; --prim-fonce: #1A3149;
+    --accent: #E8743B; --accent-clair: #FCE9DD; --accent-txt: #B4511D;
+    --ok: #2F7D5B; --ok-clair: #E1F1E8; --rouge: #C0392B; --rouge-clair: #FBE9E7;
+    --note: #FFF6DA; --note-bord: #F1D58A; --note-txt: #7A5D00;
+    --entete: #24415E; --ombre: 0 1px 3px rgba(36,48,60,.10); --ombre2: 0 8px 24px rgba(36,48,60,.16);
+    color-scheme: light;
   }
+  :root[data-theme="sombre"] {
+    --fond: #10161E; --carte: #19222D; --carte2: #212C39; --texte: #ECE7DE; --doux: #A7A196; --pale: #6F7782; --ligne: #2A3644;
+    --prim: #4C7BAA; --prim-txt: #FFFFFF; --prim-clair: #1E3046; --prim-fonce: #3B6590;
+    --accent: #F08A55; --accent-clair: #3A2619; --accent-txt: #F5A577;
+    --ok: #4DB07E; --ok-clair: #183326; --rouge: #E57368; --rouge-clair: #3A2020;
+    --note: #2F2918; --note-bord: #66552A; --note-txt: #F2DC9C;
+    --entete: #152231; --ombre: 0 1px 3px rgba(0,0,0,.4); --ombre2: 0 8px 24px rgba(0,0,0,.5);
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root[data-theme="auto"] {
+      --fond: #10161E; --carte: #19222D; --carte2: #212C39; --texte: #ECE7DE; --doux: #A7A196; --pale: #6F7782; --ligne: #2A3644;
+      --prim: #4C7BAA; --prim-txt: #FFFFFF; --prim-clair: #1E3046; --prim-fonce: #3B6590;
+      --accent: #F08A55; --accent-clair: #3A2619; --accent-txt: #F5A577;
+      --ok: #4DB07E; --ok-clair: #183326; --rouge: #E57368; --rouge-clair: #3A2020;
+      --note: #2F2918; --note-bord: #66552A; --note-txt: #F2DC9C;
+      --entete: #152231; --ombre: 0 1px 3px rgba(0,0,0,.4); --ombre2: 0 8px 24px rgba(0,0,0,.5);
+      color-scheme: dark;
+    }
+  }
+
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--fond); color: var(--texte); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; }
-  button { font: inherit; cursor: pointer; }
+  body { transition: background .3s, color .3s; }
+  button { font: inherit; cursor: pointer; color: inherit; }
+  input, textarea, select { font: inherit; color: var(--texte); background: var(--carte); }
+  a { color: var(--prim); }
   .masque { display: none !important; }
 
-  header { position: sticky; top: 0; z-index: 5; background: var(--vert); color: #fff; padding: 12px 16px; font-weight: 800; font-size: 1.15rem; display: flex; align-items: center; gap: 8px; }
-  main { max-width: 760px; margin: 0 auto; padding: 14px 16px 96px; }
-  nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 6; display: flex; background: #fff; border-top: 1px solid var(--ligne); padding-bottom: env(safe-area-inset-bottom); }
-  nav button { flex: 1; border: none; background: none; padding: 10px 4px 12px; font-size: .82rem; font-weight: 700; color: var(--doux); display: flex; flex-direction: column; align-items: center; gap: 2px; }
-  nav button .ico { font-size: 1.45rem; }
-  nav button.actif { color: var(--vert); }
+  /* ---------- Bandeau du haut ---------- */
+  header { position: sticky; top: 0; z-index: 5; background: var(--entete); color: #fff; padding: 10px 16px; padding-top: calc(10px + env(safe-area-inset-top));
+    font-weight: 800; font-size: 1.15rem; display: flex; align-items: center; gap: 10px; overflow: hidden; min-height: 58px; }
+  header .logo { width: 34px; height: 34px; flex: none; position: relative; z-index: 2; }
+  header .logo svg { width: 100%; height: 100%; display: block; }
+  header #titreVue { position: relative; z-index: 2; }
+  .sync { margin-left: auto; font-size: .76rem; font-weight: 700; background: rgba(255,255,255,.16); border-radius: 999px; padding: 4px 10px; position: relative; z-index: 2; }
+  #decor, .decorBandeau { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+  .particule { position: absolute; top: -18px; display: block; line-height: 1; color: #fff; animation: tombe 7s linear infinite; }
+  .p-ballons { top: auto; bottom: -20px; animation-name: monte; }
+  .p-etoiles, .p-etincelles { animation-name: scintille; top: auto; }
+  @keyframes tombe { 0% { transform: translate(0, -10px) rotate(0); } 50% { transform: translate(12px, 40px) rotate(160deg); } 100% { transform: translate(-6px, 110px) rotate(320deg); } }
+  @keyframes monte { 0% { transform: translateY(0); } 100% { transform: translateY(-140px); } }
+  @keyframes scintille { 0%, 100% { opacity: 0; transform: translateY(14px) scale(.4); } 50% { opacity: 1; transform: translateY(26px) scale(1); } }
 
-  .ajout { display: flex; gap: 8px; margin-bottom: 12px; }
-  .ajout input, .recherche { flex: 1; min-width: 0; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--ligne); background: #fff; font-size: 1rem; }
-  .recherche { width: 100%; margin-bottom: 14px; }
-  .btn { border: none; border-radius: 12px; padding: 12px 16px; font-weight: 800; background: var(--vert); color: #fff; }
-  .btn.second { background: var(--vert-clair); color: var(--vert); }
-  .btn.danger { background: #fdecea; color: var(--rouge); }
+  main { max-width: 760px; margin: 0 auto; padding: 14px 16px 100px; }
+  .vue { animation: apparait .25s ease-out; }
+  nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 6; display: flex; background: var(--carte); border-top: 1px solid var(--ligne); padding-bottom: env(safe-area-inset-bottom); }
+  nav button { flex: 1; border: none; background: none; padding: 9px 4px 11px; font-size: .78rem; font-weight: 700; color: var(--doux); display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; }
+  nav button .ico { font-size: 1.4rem; transition: transform .2s; }
+  nav button.actif { color: var(--prim); }
+  :root[data-theme="sombre"] nav button.actif { color: var(--accent); }
+  nav button.actif .ico { transform: translateY(-2px) scale(1.12); }
+  nav button.actif::after { content: ''; position: absolute; top: 0; left: 30%; right: 30%; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent); }
+  nav .pastille { position: absolute; top: 4px; left: 55%; min-width: 18px; height: 18px; border-radius: 9px; background: var(--accent); color: #fff; font-size: .7rem; display: flex; align-items: center; justify-content: center; padding: 0 5px; }
+
+  /* ---------- Éléments communs ---------- */
+  .ajout { display: flex; gap: 8px; margin-bottom: 10px; }
+  .ajout input, .recherche, .champ { flex: 1; min-width: 0; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--ligne); font-size: 1rem; }
+  .recherche { width: 100%; margin: 4px 0 10px; }
+  .btn { border: none; border-radius: 14px; padding: 12px 16px; font-weight: 800; background: var(--prim); color: var(--prim-txt); transition: transform .12s, filter .2s; }
+  .btn:active { transform: scale(.97); }
+  .btn.second { background: var(--prim-clair); color: var(--prim); }
+  :root[data-theme="sombre"] .btn.second { color: #CFE0F2; }
+  .btn.accent { background: var(--accent); color: #fff; }
+  .btn.danger { background: var(--rouge-clair); color: var(--rouge); }
   .btn.large { width: 100%; padding: 15px; font-size: 1.05rem; }
   .btn:disabled { opacity: .5; }
+  .lienBtn { border: none; background: none; color: var(--prim); font-weight: 800; padding: 6px 2px; text-decoration: underline; text-underline-offset: 3px; }
+  :root[data-theme="sombre"] .lienBtn { color: var(--accent-txt); }
+  .infos { color: var(--doux); font-size: .92rem; }
+  .vide { text-align: center; color: var(--doux); padding: 26px 10px 36px; line-height: 1.5; }
+  .vide svg { width: 120px; height: 96px; display: block; margin: 0 auto 10px; }
+  .chargement { text-align: center; padding: 50px 0; color: var(--doux); }
 
+  /* ---------- Bandeau fête / saison / suggestion ---------- */
+  .bandeau { position: relative; overflow: hidden; display: flex; gap: 14px; align-items: center; background: var(--entete); color: #fff; border-radius: 18px; padding: 14px; margin-bottom: 12px; animation: apparait .4s ease-out; }
+  .bandeau .grandLogo { width: 64px; height: 64px; flex: none; position: relative; z-index: 2; margin-top: 8px; }
+  .bandeau .grandLogo svg { width: 100%; height: 100%; }
+  .bandeau .txt { flex: 1; min-width: 0; position: relative; z-index: 2; }
+  .bandeau b { display: block; font-size: 1.08rem; }
+  .bandeau small { opacity: .85; display: block; margin-top: 2px; }
+  .bandeau .idees { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .bandeau .idees button { border: none; background: rgba(255,255,255,.16); color: #fff; border-radius: 999px; padding: 5px 10px; font-size: .82rem; font-weight: 700; }
+  .bandeau .fermer { position: absolute; top: 6px; right: 8px; z-index: 3; border: none; background: none; color: rgba(255,255,255,.7); font-size: 1.1rem; padding: 4px; }
+  .saison { display: flex; align-items: center; gap: 10px; background: var(--ok-clair); color: var(--ok); border-radius: 14px; padding: 10px 12px; margin-bottom: 12px; font-size: .9rem; font-weight: 600; }
+  .saison button { margin-left: auto; flex: none; border: none; background: var(--carte); color: var(--ok); border-radius: 10px; padding: 6px 10px; font-weight: 800; font-size: .82rem; }
+  .suggestion { background: var(--carte); border-radius: 18px; box-shadow: var(--ombre); overflow: hidden; margin-bottom: 14px; }
+  .suggestion .haut { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px 0; font-weight: 800; }
+  .suggestion .haut span { color: var(--accent-txt); }
+  .suggestion .corps { display: flex; gap: 12px; padding: 10px 14px 14px; align-items: center; animation: apparait .3s ease-out; }
+  .suggestion .corps img, .suggestion .corps .sansImg { width: 84px; height: 84px; border-radius: 14px; object-fit: cover; flex: none; background: var(--carte2); display: flex; align-items: center; justify-content: center; font-size: 2rem; }
+  .suggestion .nom { font-weight: 800; line-height: 1.25; }
+  .suggestion .pourquoi { color: var(--doux); font-size: .82rem; margin-top: 3px; }
+  .suggestion .actions { margin: 8px 0 0; gap: 6px; }
+  .suggestion .actions .btn { padding: 8px 10px; font-size: .86rem; min-width: 0; }
+
+  /* ---------- Filtres ---------- */
+  .filtres { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 12px; scrollbar-width: none; }
+  .filtres::-webkit-scrollbar { display: none; }
+  .filtres button { flex: none; border: 1px solid var(--ligne); background: var(--carte); border-radius: 999px; padding: 7px 12px; font-weight: 700; font-size: .86rem; color: var(--doux); transition: background .2s, color .2s; }
+  .filtres button.actif { background: var(--prim); border-color: var(--prim); color: var(--prim-txt); }
+
+  /* ---------- Cartes recettes ---------- */
   .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 12px; }
-  .carte { background: var(--carte); border-radius: 16px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.08); border: none; padding: 0; text-align: left; color: inherit; }
-  .carte img, .carte .sansImg { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: var(--vert-clair); }
-  .carte .sansImg { display: flex; align-items: center; justify-content: center; font-size: 2.4rem; }
-  .carte .t { padding: 8px 10px 10px; font-weight: 700; font-size: .92rem; line-height: 1.25; }
-  .carte .m { padding: 0 10px 10px; font-size: .8rem; color: var(--doux); }
-  .vide { text-align: center; color: var(--doux); padding: 40px 10px; line-height: 1.5; }
+  .carte { position: relative; background: var(--carte); border-radius: 18px; overflow: hidden; box-shadow: var(--ombre); border: none; padding: 0; text-align: left; animation: apparait .3s ease-out both; transition: transform .15s; }
+  .carte:active { transform: scale(.97); }
+  .carte img, .carte .sansImg { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: var(--carte2); }
+  .carte .sansImg, .sansImg { display: flex; align-items: center; justify-content: center; font-size: 2.4rem; }
+  .carte .t { padding: 8px 10px 4px; font-weight: 700; font-size: .92rem; line-height: 1.25; }
+  .carte .m { padding: 0 10px 10px; font-size: .78rem; color: var(--doux); }
+  .carte .coeurCarte { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,.92); color: #E84C6A; display: flex; align-items: center; justify-content: center; font-size: 1rem; box-shadow: var(--ombre); }
+  .etoilesMini { color: #E7A92B; letter-spacing: -1px; }
 
-  /* Fenêtres plein écran */
-  .panneau { position: fixed; inset: 0; z-index: 20; background: var(--fond); overflow-y: auto; }
-  .panneau .barre { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--fond); border-bottom: 1px solid var(--ligne); }
+  /* ---------- Panneaux plein écran ---------- */
+  .panneau { position: fixed; inset: 0; z-index: 20; background: var(--fond); overflow-y: auto; animation: monteEcran .28s cubic-bezier(.2,.8,.2,1); }
+  .panneau .barre { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 10px; padding: 10px 12px; padding-top: calc(10px + env(safe-area-inset-top)); background: var(--fond); border-bottom: 1px solid var(--ligne); }
   .panneau .barre .titre { flex: 1; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .retour { border: none; background: #fff; border-radius: 50%; width: 42px; height: 42px; font-size: 1.3rem; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .retour { border: none; background: var(--carte); border-radius: 50%; width: 42px; height: 42px; font-size: 1.3rem; box-shadow: var(--ombre); flex: none; }
   .contenu { max-width: 760px; margin: 0 auto; padding: 0 16px 40px; }
-  .photo { width: 100%; max-height: 300px; object-fit: cover; display: block; border-radius: 0 0 18px 18px; }
+  .photo { width: 100%; max-height: 300px; object-fit: cover; display: block; border-radius: 0 0 22px 22px; }
   h1 { font-size: 1.35rem; margin: 14px 0 4px; line-height: 1.25; }
   h2 { font-size: 1.05rem; margin: 22px 0 10px; }
-  .infos { color: var(--doux); font-size: .92rem; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
   .actions .btn { flex: 1; min-width: 130px; }
+  .titreFiche { display: flex; gap: 10px; align-items: flex-start; }
+  .titreFiche h1 { flex: 1; }
+  .coeur { border: none; background: var(--carte); border-radius: 50%; width: 46px; height: 46px; font-size: 1.35rem; box-shadow: var(--ombre); flex: none; margin-top: 10px; color: var(--pale); }
+  .coeur.on { color: #E84C6A; animation: pop .35s ease-out; }
+  .etoiles { display: inline-flex; gap: 2px; margin-top: 8px; }
+  .etoiles button { border: none; background: none; font-size: 1.5rem; padding: 0 2px; color: var(--ligne); line-height: 1; }
+  .etoiles button.on { color: #E7A92B; }
+  .puces { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .puceCat { background: var(--prim-clair); color: var(--prim); border-radius: 999px; padding: 4px 10px; font-size: .8rem; font-weight: 700; }
+  :root[data-theme="sombre"] .puceCat { color: #CFE0F2; }
+  .puceCat.auto { background: var(--ok-clair); color: var(--ok); }
 
-  .personnes { display: inline-flex; align-items: center; gap: 4px; background: #fff; border: 1px solid var(--ligne); border-radius: 999px; padding: 3px; }
-  .personnes button { width: 34px; height: 34px; border-radius: 50%; border: none; background: var(--vert-clair); color: var(--vert); font-weight: 900; font-size: 1.1rem; }
-  .personnes span { min-width: 92px; text-align: center; font-weight: 700; font-size: .92rem; }
+  .personnes { display: inline-flex; align-items: center; gap: 4px; background: var(--carte); border: 1px solid var(--ligne); border-radius: 999px; padding: 3px; }
+  .personnes button { width: 32px; height: 32px; border-radius: 50%; border: none; background: var(--prim-clair); color: var(--prim); font-weight: 900; font-size: 1.05rem; }
+  :root[data-theme="sombre"] .personnes button { color: #CFE0F2; }
+  .personnes span { min-width: 44px; text-align: center; font-weight: 700; font-size: .88rem; }
 
-  .ingredients { list-style: none; padding: 0; margin: 0; background: #fff; border-radius: 14px; overflow: hidden; }
+  .ingredients { list-style: none; padding: 0; margin: 0; background: var(--carte); border-radius: 16px; overflow: hidden; }
   .ingredients li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--ligne); }
   .ingredients li:last-child { border-bottom: none; }
   .ingredients .q { color: var(--doux); white-space: nowrap; text-align: right; }
   .etapes { padding: 0; margin: 0; list-style: none; counter-reset: e; }
-  .etapes li { counter-increment: e; background: #fff; border-radius: 14px; padding: 12px 14px 12px 52px; margin-bottom: 10px; position: relative; line-height: 1.45; white-space: pre-line; }
-  .etapes li::before { content: counter(e); position: absolute; left: 12px; top: 12px; width: 28px; height: 28px; border-radius: 50%; background: var(--vert); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: .9rem; }
+  .etapes li { counter-increment: e; background: var(--carte); border-radius: 16px; padding: 12px 14px 12px 52px; margin-bottom: 10px; position: relative; line-height: 1.45; white-space: pre-line; }
+  .etapes li::before { content: counter(e); position: absolute; left: 12px; top: 12px; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: .9rem; }
 
-  /* Semaine */
-  .reglageLigne { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff; border-radius: 14px; padding: 10px 14px; margin-bottom: 14px; font-weight: 700; }
-  .jour { margin-bottom: 14px; }
-  .jour .tete { display: flex; justify-content: space-between; align-items: center; font-weight: 800; margin-bottom: 6px; }
-  .jour .tete .aujourdhui { color: var(--orange); font-size: .8rem; margin-left: 6px; }
-  .jour .plus { border: 1px dashed #b8b09d; background: none; border-radius: 10px; padding: 6px 12px; color: var(--doux); font-weight: 700; }
-  .prevu { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 14px; padding: 8px; margin-bottom: 6px; }
-  .prevu img, .prevu .sansImg { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; background: var(--vert-clair); display: flex; align-items: center; justify-content: center; flex: none; }
-  .prevu .n { flex: 1; min-width: 0; font-weight: 700; font-size: .92rem; line-height: 1.25; }
-  .prevu .n small { display: block; color: var(--doux); font-weight: 600; margin-top: 4px; }
-  .prevu .x { border: none; background: none; color: var(--doux); font-size: 1.2rem; padding: 6px; }
-  .jourVide { color: #aaa396; font-size: .88rem; padding: 2px 2px 4px; }
+  /* ---------- Éditeur de recette ---------- */
+  .form label { display: block; font-weight: 800; font-size: .9rem; margin: 16px 0 6px; }
+  .form .champ, .form textarea { width: 100%; }
+  .form textarea { min-height: 140px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--ligne); resize: vertical; line-height: 1.45; }
+  .form .ligne2 { display: flex; gap: 10px; }
+  .form .ligne2 > div { flex: 1; }
+  .form .aide { color: var(--doux); font-size: .82rem; margin-top: 4px; }
+  .photoEdit { display: flex; gap: 12px; align-items: center; }
+  .photoEdit img, .photoEdit .sansImg { width: 96px; height: 72px; border-radius: 12px; object-fit: cover; background: var(--carte2); }
+  .choixCat { display: flex; flex-wrap: wrap; gap: 6px; }
+  .choixCat button { border: 1px solid var(--ligne); background: var(--carte); border-radius: 999px; padding: 7px 12px; font-weight: 700; font-size: .86rem; color: var(--doux); }
+  .choixCat button.on { background: var(--prim); border-color: var(--prim); color: var(--prim-txt); }
 
-  /* Courses */
-  .bloc { background: #fff; border-radius: 14px; margin-bottom: 14px; overflow: hidden; }
-  .bloc .tete { padding: 10px 14px; font-weight: 800; background: var(--vert-clair); color: var(--vert); }
-  .bloc .tete.placard { background: #f1ede4; color: var(--doux); }
+  /* ---------- Semaine ---------- */
+  .navSemaine { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .navSemaine button { border: none; background: var(--carte); box-shadow: var(--ombre); width: 42px; height: 42px; border-radius: 50%; font-size: 1.3rem; font-weight: 800; flex: none; }
+  .navSemaine div { flex: 1; text-align: center; font-weight: 800; }
+  .navSemaine small { display: block; color: var(--doux); font-weight: 600; font-size: .8rem; }
+  .jour { background: var(--carte); border-radius: 18px; padding: 10px 12px; margin-bottom: 10px; box-shadow: var(--ombre); animation: apparait .25s ease-out both; }
+  .jour.passe { opacity: .62; }
+  .jour.auj { outline: 2px solid var(--accent); }
+  .jour .tete { display: flex; align-items: center; gap: 8px; font-weight: 800; margin-bottom: 4px; }
+  .jour .tete .tag { background: var(--accent); color: #fff; border-radius: 999px; font-size: .68rem; padding: 2px 8px; letter-spacing: .03em; }
+  .moment { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; border-top: 1px dashed var(--ligne); }
+  .moment:first-of-type { border-top: none; }
+  .moment .lib { width: 54px; flex: none; color: var(--doux); font-size: .8rem; font-weight: 700; padding-top: 8px; }
+  .moment .repas { flex: 1; min-width: 0; }
+  .plus { border: 1px dashed var(--pale); background: none; border-radius: 12px; padding: 7px 12px; color: var(--doux); font-weight: 700; font-size: .85rem; }
+  .prevu { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+  .prevu img, .prevu .sansImg { width: 46px; height: 46px; border-radius: 12px; object-fit: cover; background: var(--carte2); flex: none; font-size: 1.4rem; }
+  .prevu .n { flex: 1; min-width: 0; font-weight: 700; font-size: .9rem; line-height: 1.25; }
+  .prevu .n small { display: block; color: var(--doux); font-weight: 600; margin-top: 2px; }
+  .prevu .x { border: none; background: none; color: var(--pale); font-size: 1.1rem; padding: 6px; }
+  .sousPrevu { display: flex; align-items: center; gap: 8px; padding: 2px 0 6px; flex-wrap: wrap; }
+  .sousPrevu .fait { margin-top: 0; }
+  .prevu.cuit .n { color: var(--ok); }
+  .prevu.oublie { opacity: .6; }
+  .fait { border: none; background: var(--ok); color: #fff; border-radius: 10px; padding: 6px 10px; font-weight: 800; font-size: .8rem; flex: none; margin-top: 5px; }
+  .fait.ok { background: var(--ok-clair); color: var(--ok); }
+  .reglageLigne { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--carte); border-radius: 16px; padding: 10px 14px; margin: 14px 0; font-weight: 700; }
+  .lienHisto { width: 100%; border: 1px solid var(--ligne); background: var(--carte); border-radius: 16px; padding: 12px 14px; font-weight: 800; color: var(--prim); text-align: left; }
+  :root[data-theme="sombre"] .lienHisto { color: var(--accent-txt); }
+  .jourHisto { margin-bottom: 14px; }
+  .jourHisto .tete { font-weight: 800; margin-bottom: 6px; }
+  .jourHisto .prevu { background: var(--carte); border-radius: 14px; padding: 8px; margin-bottom: 6px; }
+
+  /* ---------- Courses ---------- */
+  .bloc { background: var(--carte); border-radius: 16px; margin-bottom: 12px; overflow: hidden; box-shadow: var(--ombre); }
+  .bloc .tete { padding: 10px 14px; font-weight: 800; background: var(--prim-clair); color: var(--prim); }
+  :root[data-theme="sombre"] .bloc .tete { color: #CFE0F2; }
+  .bloc .tete.placard { background: var(--carte2); color: var(--doux); }
   .coche { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--ligne); }
-  .coche input { width: 22px; height: 22px; accent-color: var(--vert); flex: none; }
+  .coche input { width: 22px; height: 22px; accent-color: var(--ok); flex: none; }
   .coche .n { flex: 1; min-width: 0; }
-  .coche .n small { display: block; color: var(--doux); font-size: .78rem; margin-top: 2px; }
+  .coche .n small { display: block; color: var(--doux); font-size: .76rem; margin-top: 2px; }
   .coche .q { font-weight: 700; white-space: nowrap; }
-  .coche.non .n, .coche.non .q { color: #aaa396; text-decoration: line-through; }
-  .option { display: flex; gap: 10px; align-items: flex-start; font-size: .9rem; color: var(--doux); margin: 10px 2px 14px; }
-  .option input { width: 20px; height: 20px; flex: none; margin-top: 1px; }
+  .coche .suppr { border: none; background: none; color: var(--pale); padding: 4px; font-size: 1rem; }
+  .coche.non .n, .coche.non .q { color: var(--pale); text-decoration: line-through; }
+  .libreTag { color: var(--accent-txt); }
 
-  /* Choix d'une recette / d'un jour */
-  .fond { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; }
-  .feuille { width: 100%; max-width: 760px; max-height: 82vh; overflow-y: auto; background: var(--fond); border-radius: 20px 20px 0 0; padding: 16px 16px 26px; }
+  /* ---------- Au magasin ---------- */
+  #magasin .contenu { padding-top: 12px; }
+  .pris { display: flex; align-items: center; gap: 14px; width: 100%; background: var(--carte); border: none; border-top: 1px solid var(--ligne); padding: 14px; text-align: left; font-size: 1.05rem; transition: background .2s; }
+  .pris .case { width: 28px; height: 28px; border-radius: 9px; border: 2px solid var(--ok); flex: none; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 900; transition: background .15s; }
+  .pris.fait .case { background: var(--ok); animation: pop .3s ease-out; }
+  .pris .n { flex: 1; min-width: 0; font-weight: 700; }
+  .pris .n small { display: block; color: var(--doux); font-weight: 600; font-size: .78rem; margin-top: 2px; }
+  .pris .q { font-weight: 800; white-space: nowrap; }
+  .pris.fait .n, .pris.fait .q { color: var(--pale); text-decoration: line-through; }
+  .progres { height: 10px; background: var(--ligne); border-radius: 999px; overflow: hidden; margin: 0 0 6px; }
+  .progres div { height: 100%; background: linear-gradient(90deg, var(--ok), #6CC49A); transition: width .4s cubic-bezier(.2,.8,.2,1); }
+  .direct { font-size: .8rem; color: var(--doux); margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+  .direct i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); display: inline-block; animation: pulse 2s infinite; }
+
+  /* ---------- Feuille du bas (choix) ---------- */
+  .fond { position: fixed; inset: 0; z-index: 30; background: rgba(10,15,22,.5); display: flex; align-items: flex-end; justify-content: center; animation: fondu .2s; }
+  .feuille { width: 100%; max-width: 760px; max-height: 84vh; overflow-y: auto; background: var(--fond); border-radius: 22px 22px 0 0; padding: 10px 16px calc(24px + env(safe-area-inset-bottom)); animation: monteFeuille .28s cubic-bezier(.2,.8,.2,1); }
+  .feuille::before { content: ''; display: block; width: 40px; height: 5px; border-radius: 3px; background: var(--ligne); margin: 0 auto 12px; }
   .feuille h3 { margin: 0 0 12px; }
-  .choix { display: flex; align-items: center; gap: 10px; width: 100%; background: #fff; border: none; border-radius: 14px; padding: 8px; margin-bottom: 8px; text-align: left; color: inherit; }
-  .choix img, .choix .sansImg { width: 50px; height: 50px; border-radius: 10px; object-fit: cover; background: var(--vert-clair); display: flex; align-items: center; justify-content: center; flex: none; }
+  .choix { display: flex; align-items: center; gap: 10px; width: 100%; background: var(--carte); border: none; border-radius: 14px; padding: 8px; margin-bottom: 8px; text-align: left; }
+  .choix img, .choix .sansImg { width: 48px; height: 48px; border-radius: 12px; object-fit: cover; background: var(--carte2); flex: none; font-size: 1.5rem; }
   .choix span { font-weight: 700; font-size: .92rem; }
+  .ligneJour { display: flex; align-items: center; gap: 8px; background: var(--carte); border-radius: 14px; padding: 8px 8px 8px 14px; margin-bottom: 8px; }
+  .ligneJour .n { flex: 1; font-weight: 700; font-size: .92rem; }
+  .ligneJour .n small { display: block; color: var(--doux); font-weight: 600; font-size: .76rem; }
+  .ligneJour button { border: none; background: var(--prim-clair); color: var(--prim); border-radius: 10px; padding: 8px 12px; font-weight: 800; font-size: .85rem; }
+  :root[data-theme="sombre"] .ligneJour button { color: #CFE0F2; }
+  .zoneNote { width: 100%; min-height: 110px; padding: 12px; border-radius: 14px; border: 1px solid var(--ligne); resize: vertical; }
 
-  /* Mode cuisine */
-  #cuisine { background: #1f2a1f; color: #fff; display: flex; flex-direction: column; }
-  #cuisine .barre { background: #1f2a1f; border-bottom-color: #2f3d2f; }
-  #cuisine .retour { background: #2f3d2f; color: #fff; }
-  #cuisine .num { font-weight: 800; color: #a5d6a7; }
-  #cuisine .texteEtape { flex: 1; padding: 22px 22px 10px; font-size: clamp(1.25rem, 5.2vw, 1.9rem); line-height: 1.45; white-space: pre-line; max-width: 820px; margin: 0 auto; width: 100%; }
+  /* ---------- Note ---------- */
+  .note { background: var(--note); border: 1px solid var(--note-bord); border-radius: 16px; padding: 12px 14px; margin: 12px 0; line-height: 1.45; white-space: pre-line; color: var(--texte); }
+  .note b { display: block; margin-bottom: 4px; color: var(--note-txt); }
+  .note button { border: none; background: none; color: var(--note-txt); font-weight: 800; padding: 6px 0 0; text-decoration: underline; }
+  .note.vide2 { background: transparent; border-style: dashed; }
+  .carte .m .pastilleNote { color: var(--note-txt); }
+
+  /* ---------- Mode cuisine ---------- */
+  #cuisine { background: #141D16; color: #fff; display: flex; flex-direction: column; }
+  #cuisine .barre { background: #141D16; border-bottom-color: #26322A; }
+  #cuisine .retour { background: #26322A; color: #fff; }
+  #cuisine .num { font-weight: 800; color: #A5D6A7; }
+  #cuisine .texteEtape { flex: 1; padding: 22px 22px 10px; font-size: clamp(1.25rem, 5.2vw, 1.9rem); line-height: 1.45; white-space: pre-line; max-width: 820px; margin: 0 auto; width: 100%; animation: apparait .25s ease-out; }
   #cuisine .minuteurs { display: flex; gap: 10px; flex-wrap: wrap; padding: 0 22px 12px; max-width: 820px; margin: 0 auto; width: 100%; }
-  #cuisine .minuteurs button { border: 2px solid #a5d6a7; background: none; color: #a5d6a7; border-radius: 999px; padding: 10px 16px; font-weight: 800; font-size: 1.05rem; }
-  #cuisine .minuteurs button.tourne { background: var(--orange); border-color: var(--orange); color: #fff; }
-  #cuisine .minuteurs button.fini { background: var(--rouge); border-color: var(--rouge); color: #fff; animation: clignote .8s infinite; }
-  @keyframes clignote { 50% { opacity: .55; } }
+  #cuisine .minuteurs button { border: 2px solid #A5D6A7; background: none; color: #A5D6A7; border-radius: 999px; padding: 10px 16px; font-weight: 800; font-size: 1.05rem; }
+  #cuisine .minuteurs button.tourne { background: #E8743B; border-color: #E8743B; color: #fff; }
+  #cuisine .minuteurs button.fini { background: #C0392B; border-color: #C0392B; color: #fff; animation: clignote .8s infinite; }
+  #cuisine .minuteurs button.pause { border-color: #F4C542; color: #F4C542; }
+  #cuisine .minuteurs button.ajoutMin { border-style: dashed; border-color: #5E7A66; color: #A5D6A7; }
+  #cuisine .minuteurs button small { display: block; font-size: .72rem; font-weight: 700; opacity: .85; }
+  #cuisine .points { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; padding: 2px 22px 12px; }
+  #cuisine .points span { width: 8px; height: 8px; border-radius: 4px; background: #34443A; transition: all .25s; }
+  #cuisine .points span.on { background: #A5D6A7; width: 22px; }
+  #cuisine .points .astuce { width: 100%; text-align: center; color: #7E9384; font-size: .82rem; margin-top: 6px; }
+  #cuisine .texteEtape.glisseG { animation: entreDroite .28s ease-out; }
+  #cuisine .texteEtape.glisseD { animation: entreGauche .28s ease-out; }
+  @keyframes entreDroite { from { opacity: 0; transform: translateX(48px); } to { opacity: 1; transform: none; } }
+  @keyframes entreGauche { from { opacity: 0; transform: translateX(-48px); } to { opacity: 1; transform: none; } }
+
+  /* ---------- Minuteurs hors du mode cuisine, réglage, alarme ---------- */
+  #barreMinuteurs { position: fixed; left: 12px; right: 12px; bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 25; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; pointer-events: none; }
+  #barreMinuteurs button { pointer-events: auto; border: none; background: #E8743B; color: #fff; border-radius: 999px; padding: 10px 16px; font-weight: 800; box-shadow: var(--ombre2); font-variant-numeric: tabular-nums; }
+  #barreMinuteurs button.fini { background: #C0392B; animation: clignote .8s infinite; }
+  .grandChrono { font-size: 3.4rem; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; margin: 4px 0 12px; }
+  .reglerMin { display: flex; gap: 8px; }
+  .reglerMin button { flex: 1; border: none; background: var(--prim-clair); color: var(--prim); border-radius: 14px; padding: 14px 0; font-weight: 800; font-size: 1.1rem; }
+  :root[data-theme="sombre"] .reglerMin button { color: #CFE0F2; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; justify-content: center; }
+  .presets button { border: 1px solid var(--ligne); background: var(--carte); border-radius: 999px; padding: 7px 12px; font-weight: 700; font-size: .86rem; color: var(--doux); }
+  #alarme { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #fff; text-align: center; padding: 24px; background: #C0392B; animation: flashAlarme 1s infinite; }
+  #alarme .ico { font-size: 5.5rem; line-height: 1; animation: secoue .5s infinite; }
+  #alarme b { font-size: 2.2rem; }
+  #alarme .btn { min-width: 240px; font-size: 1.2rem; padding: 16px; background: #fff; color: #C0392B; }
+  #alarme .btn.second { background: rgba(255,255,255,.22); color: #fff; }
+  @keyframes flashAlarme { 0%, 100% { background: #C0392B; } 50% { background: #E8743B; } }
+  @keyframes secoue { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
   #cuisine .bas { display: flex; gap: 10px; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); max-width: 820px; margin: 0 auto; width: 100%; }
-  #cuisine .bas .btn { flex: 1; padding: 18px; font-size: 1.1rem; }
-  #cuisine .bas .btn.second { background: #2f3d2f; color: #fff; }
-  #ingCuisine { margin: 0 16px 10px; background: #2f3d2f; border-radius: 14px; padding: 6px 14px; max-width: 790px; align-self: center; width: calc(100% - 32px); }
-  #ingCuisine div { padding: 6px 0; border-bottom: 1px solid #3c4b3c; display: flex; justify-content: space-between; gap: 10px; }
+  #cuisine .bas .btn { flex: 1; padding: 18px; font-size: 1.1rem; background: #2F7D5B; color: #fff; }
+  #cuisine .bas .btn.second { background: #26322A; color: #fff; }
+  #ingCuisine { margin: 0 16px 10px; background: #26322A; border-radius: 14px; padding: 6px 14px; max-width: 790px; align-self: center; width: calc(100% - 32px); }
+  #ingCuisine div { padding: 6px 0; border-bottom: 1px solid #34443A; display: flex; justify-content: space-between; gap: 10px; }
   #ingCuisine div:last-child { border-bottom: none; }
-  .petitBtn { border: none; background: #2f3d2f; color: #a5d6a7; border-radius: 10px; padding: 8px 12px; font-weight: 700; }
+  .petitBtn { border: none; background: #26322A; color: #A5D6A7; border-radius: 10px; padding: 8px 12px; font-weight: 700; }
+  #noteCuisine { margin: 0 16px 10px; background: #4A3F10; color: #FFF3C4; border-radius: 14px; padding: 10px 14px; max-width: 790px; align-self: center; width: calc(100% - 32px); white-space: pre-line; font-weight: 600; }
 
-  /* Note pour la prochaine fois */
-  .note { background: #fff8e1; border: 1px solid #f3d98a; border-radius: 14px; padding: 12px 14px; margin: 12px 0; line-height: 1.45; white-space: pre-line; }
-  .note b { display: block; margin-bottom: 4px; color: #8a6d00; }
-  .note button { border: none; background: none; color: #8a6d00; font-weight: 800; padding: 6px 0 0; text-decoration: underline; }
-  .zoneNote { width: 100%; min-height: 110px; padding: 12px; border-radius: 12px; border: 1px solid var(--ligne); font: inherit; resize: vertical; }
-  .carte .m .pastille { color: #8a6d00; }
-  #noteCuisine { margin: 0 16px 10px; background: #4a3f10; color: #fff3c4; border-radius: 14px; padding: 10px 14px; max-width: 790px; align-self: center; width: calc(100% - 32px); white-space: pre-line; font-weight: 600; }
-
-  /* Historique */
-  .fait { border: none; background: var(--vert); color: #fff; border-radius: 10px; padding: 7px 10px; font-weight: 800; font-size: .85rem; flex: none; }
-  .fait.ok { background: var(--vert-clair); color: var(--vert); }
-  .prevu.cuit { background: var(--vert-clair); }
-  .prevu.oublie { opacity: .55; }
-  .lienHisto { width: 100%; border: 1px solid var(--ligne); background: #fff; border-radius: 14px; padding: 12px 14px; font-weight: 800; color: var(--vert); margin-bottom: 14px; text-align: left; }
-  .jour .tete .passe { color: var(--doux); font-weight: 700; }
-
-  /* Réglages */
-  .reglages h2 { margin: 20px 0 8px; }
+  /* ---------- Réglages ---------- */
+  .reglages h2 { margin: 22px 0 8px; }
   .reglages .aide { color: var(--doux); font-size: .88rem; margin: 0 0 10px; line-height: 1.4; }
   .ligneRayon { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--ligne); }
   .ligneRayon:first-child { border-top: none; }
   .ligneRayon .n { flex: 1; min-width: 0; font-weight: 700; font-size: .94rem; }
   .ligneRayon .num { color: var(--doux); font-weight: 700; width: 22px; text-align: right; }
-  .fleche { border: none; background: var(--vert-clair); color: var(--vert); border-radius: 10px; width: 38px; height: 38px; font-size: 1.1rem; font-weight: 900; }
+  .fleche { border: none; background: var(--prim-clair); color: var(--prim); border-radius: 10px; width: 38px; height: 38px; font-size: 1.1rem; font-weight: 900; }
   .fleche:disabled { opacity: .3; }
   .ligneEdit { display: flex; gap: 8px; margin-top: 10px; }
-  .ligneEdit input, .ligneEdit select { flex: 1; min-width: 0; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--ligne); background: #fff; font-size: 1rem; }
-  .puce { display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid var(--ligne); border-radius: 999px; padding: 6px 8px 6px 12px; margin: 0 6px 8px 0; font-size: .92rem; }
-  .puce button { border: none; background: #f1ede4; border-radius: 50%; width: 24px; height: 24px; color: var(--doux); }
-  .personne { background: #fff; border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
-  .personne .lienTexte { width: 100%; margin: 8px 0; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--ligne); font-size: .8rem; color: var(--doux); background: #faf7f0; }
+  .ligneEdit input, .ligneEdit select { flex: 1; min-width: 0; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--ligne); font-size: 1rem; }
+  .puce { display: inline-flex; align-items: center; gap: 6px; background: var(--carte); border: 1px solid var(--ligne); border-radius: 999px; padding: 6px 8px 6px 12px; margin: 0 6px 8px 0; font-size: .92rem; }
+  .puce button { border: none; background: var(--carte2); border-radius: 50%; width: 24px; height: 24px; color: var(--doux); }
+  .segment { display: flex; background: var(--carte2); border-radius: 14px; padding: 4px; gap: 4px; }
+  .segment button { flex: 1; border: none; background: none; border-radius: 10px; padding: 9px 6px; font-weight: 700; color: var(--doux); }
+  .segment button.on { background: var(--carte); color: var(--texte); box-shadow: var(--ombre); }
+  .personne { background: var(--carte); border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; }
+  .personne .lienTexte { width: 100%; margin: 8px 0; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--ligne); font-size: .8rem; color: var(--doux); background: var(--carte2); }
   .personne .actions { margin: 0; }
+  .compte { background: var(--carte); border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; line-height: 1.45; }
+  .compte .actions { margin: 10px 0 0; }
 
-  /* Au magasin */
-  #magasin .contenu { padding-top: 12px; }
-  .pris { display: flex; align-items: center; gap: 14px; width: 100%; background: #fff; border: none; border-top: 1px solid var(--ligne); padding: 14px; text-align: left; color: inherit; font-size: 1.05rem; }
-  .pris .case { width: 28px; height: 28px; border-radius: 8px; border: 2px solid var(--vert); flex: none; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 900; }
-  .pris.fait .case { background: var(--vert); }
-  .pris .n { flex: 1; min-width: 0; font-weight: 700; }
-  .pris .n small { display: block; color: var(--doux); font-weight: 600; font-size: .8rem; margin-top: 2px; }
-  .pris .q { font-weight: 800; white-space: nowrap; }
-  .pris.fait .n, .pris.fait .q { color: #b3ad9f; text-decoration: line-through; }
-  .progres { height: 8px; background: var(--ligne); border-radius: 999px; overflow: hidden; margin: 0 0 14px; }
-  .progres div { height: 100%; background: var(--vert); transition: width .3s; }
-
-  /* Assistant de bienvenue */
+  /* ---------- Accueil, installation, connexion ---------- */
   #accueil .contenu { padding-top: 26px; max-width: 520px; }
   #accueil h1 { font-size: 1.5rem; }
   #accueil p { line-height: 1.5; }
-  .choixModele { display: block; width: 100%; text-align: left; background: #fff; border: 2px solid var(--ligne); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; font-weight: 700; color: inherit; }
-  .choixModele.actif { border-color: var(--vert); background: var(--vert-clair); }
+  .choixModele { display: block; width: 100%; text-align: left; background: var(--carte); border: 2px solid var(--ligne); border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; font-weight: 700; }
+  .choixModele.actif { border-color: var(--prim); background: var(--prim-clair); }
   .choixModele small { display: block; font-weight: 600; color: var(--doux); margin-top: 3px; }
   .etapesAccueil { color: var(--doux); font-weight: 700; font-size: .85rem; margin-bottom: 6px; }
-
-  /* Appli : synchronisation, installation, connexion */
-  header { padding-top: calc(12px + env(safe-area-inset-top)); }
-  .panneau .barre { padding-top: calc(10px + env(safe-area-inset-top)); }
-  header .logo { width: 28px; height: 28px; border-radius: 7px; flex: none; }
-  .sync { margin-left: auto; font-size: .78rem; font-weight: 700; background: rgba(255,255,255,.18); border-radius: 999px; padding: 4px 10px; }
   .ecranSimple .contenu { max-width: 520px; padding-top: calc(34px + env(safe-area-inset-top)); text-align: center; }
   .ecranSimple h1 { font-size: 1.55rem; }
   .ecranSimple p { line-height: 1.5; }
-  .ecranSimple .grosLogo { width: 104px; height: 104px; border-radius: 24px; box-shadow: 0 6px 18px rgba(0,0,0,.15); }
+  .ecranSimple .grosLogo { width: 108px; height: 108px; display: block; margin: 8px auto 0; filter: drop-shadow(0 8px 16px rgba(36,48,60,.25)); animation: flotte 4s ease-in-out infinite; }
   .ecranSimple .btn.large { margin-top: 10px; }
-  .ecranSimple .lien { border: none; background: none; color: var(--vert); font-weight: 800; padding: 14px; text-decoration: underline; }
-  .etapesInstall { text-align: left; background: #fff; border-radius: 16px; padding: 6px 16px; margin: 16px 0; }
+  .ecranSimple .lien { border: none; background: none; color: var(--prim); font-weight: 800; padding: 14px; text-decoration: underline; }
+  .etapesInstall { text-align: left; background: var(--carte); border-radius: 16px; padding: 6px 16px; margin: 16px 0; }
   .etapesInstall div { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--ligne); line-height: 1.45; }
   .etapesInstall div:last-child { border-bottom: none; }
-  .etapesInstall b.n { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--vert); color: #fff; display: flex; align-items: center; justify-content: center; }
-  .encadre { text-align: left; background: #fff8e1; border: 1px solid #f3d98a; border-radius: 14px; padding: 12px 14px; margin: 14px 0; line-height: 1.45; font-size: .93rem; }
-  .compte { background: #fff; border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; line-height: 1.45; }
-  .compte .actions { margin: 10px 0 0; }
+  .etapesInstall b.n { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; }
+  .encadre { text-align: left; background: var(--note); border: 1px solid var(--note-bord); border-radius: 16px; padding: 12px 14px; margin: 14px 0; line-height: 1.45; font-size: .93rem; }
 
-  #toast { position: fixed; left: 50%; bottom: 86px; transform: translateX(-50%); z-index: 60; background: #2b2a26; color: #fff; padding: 12px 18px; border-radius: 12px; font-weight: 700; max-width: 90vw; text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
-  .chargement { text-align: center; padding: 50px 0; color: var(--doux); }
+  #toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 60; background: #24303C; color: #fff; padding: 12px 18px; border-radius: 14px; font-weight: 700; max-width: 90vw; text-align: center; box-shadow: var(--ombre2); animation: toast .3s cubic-bezier(.2,.8,.2,1); }
+
+  /* ---------- Animations ---------- */
+  .pluieConfettis { position: fixed; inset: 0; pointer-events: none; z-index: 70; overflow: hidden; }
+  .pluieConfettis span { position: absolute; top: -20px; border-radius: 2px; animation: confetti 2.6s cubic-bezier(.3,.6,.5,1) forwards; }
+  @keyframes confetti { 0% { transform: translate(0, 0) rotate(0); opacity: 1; } 100% { transform: translate(40px, 105vh) rotate(720deg); opacity: .9; } }
+  @keyframes apparait { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes monteEcran { from { opacity: .4; transform: translateY(30px); } to { opacity: 1; transform: none; } }
+  @keyframes monteFeuille { from { transform: translateY(100%); } to { transform: none; } }
+  @keyframes fondu { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.3); } 100% { transform: scale(1); } }
+  @keyframes toast { from { opacity: 0; transform: translate(-50%, 16px); } to { opacity: 1; transform: translate(-50%, 0); } }
+  @keyframes clignote { 50% { opacity: .55; } }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+  @keyframes flotte { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+  @keyframes bat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.15); } 30% { transform: scale(1); } 45% { transform: scale(1.12); } }
+  @keyframes saute { 0%, 70%, 100% { transform: translateY(0) rotate(0); } 82% { transform: translateY(-14px) rotate(180deg); } }
+  @keyframes flamme { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.25); } }
+  svg .bat { transform-origin: 60px 62px; animation: bat 1.6s infinite; }
+  svg .saute { transform-origin: 60px 62px; animation: saute 3s infinite; }
+  svg .flamme { transform-origin: 60px 47px; animation: flamme .6s infinite; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
 </style>
 </head>
 <body>
 
-<header><img class="logo" src="icones/icone-192.png" alt=""> <span id="titreVue">Mes recettes</span><span id="etatSync" class="sync masque"></span></header>
+<header>
+  <span class="logo" id="logoEntete"></span>
+  <span id="titreVue">Mes recettes</span>
+  <span id="etatSync" class="sync masque"></span>
+  <div id="decor" aria-hidden="true"></div>
+</header>
 
 <main>
-  <section id="vueRecettes">
+  <section id="vueRecettes" class="vue">
+    <div id="bandeau"></div>
+    <div id="suggestion"></div>
     <div class="ajout">
       <input type="text" id="lien" placeholder="Colle le lien d’une recette" autocomplete="off">
       <button class="btn" id="btnAjouter">Ajouter</button>
     </div>
+    <button class="lienBtn" id="btnEcrire">✍️ Écrire une recette à la main</button>
     <input type="search" class="recherche" id="recherche" placeholder="🔎 Chercher une recette ou un ingrédient">
+    <div class="filtres" id="filtres"></div>
     <div id="listeRecettes"><div class="chargement">Chargement…</div></div>
   </section>
 
-  <section id="vueSemaine" class="masque">
+  <section id="vueSemaine" class="vue masque">
+    <div class="navSemaine">
+      <button id="semPrec" aria-label="Semaine précédente">‹</button>
+      <div id="titreSemaine"></div>
+      <button id="semSuiv" aria-label="Semaine suivante">›</button>
+    </div>
+    <div id="listeJours"></div>
     <div class="reglageLigne">
       <span>Personnes par défaut</span>
       <div class="personnes"><button data-pd="-1">−</button><span id="persDefaut">2</span><button data-pd="1">+</button></div>
     </div>
     <button class="lienHisto" id="btnHisto">🕘 Ce qu’on a mangé (historique)</button>
-    <div id="listeJours"></div>
   </section>
 
-  <section id="vueCourses" class="masque">
+  <section id="vueCourses" class="vue masque">
+    <div class="ajout">
+      <input type="text" id="nouvelArticle" placeholder="Ajouter un article (ex. 2 litres de lait)" autocomplete="off">
+      <button class="btn" id="btnArticle">Ajouter</button>
+    </div>
     <div id="choixRepas"></div>
     <div id="listeCourses"></div>
   </section>
 
-  <section id="vueReglages" class="masque reglages"></section>
+  <section id="vueReglages" class="vue masque reglages"></section>
 </main>
 
 <nav>
   <button data-vue="Recettes" class="actif"><span class="ico">📚</span>Recettes</button>
   <button data-vue="Semaine"><span class="ico">📅</span>Semaine</button>
-  <button data-vue="Courses"><span class="ico">🛒</span>Courses</button>
+  <button data-vue="Courses"><span class="ico">🛒</span>Courses<span class="pastille masque" id="pastilleCourses"></span></button>
   <button data-vue="Reglages"><span class="ico">⚙️</span>Réglages</button>
 </nav>
 
 <!-- Fiche recette -->
 <div id="fiche" class="panneau masque">
-  <div class="barre"><button class="retour" id="ficheRetour">←</button><div class="titre" id="ficheTitreBarre"></div></div>
+  <div class="barre"><button class="retour" id="ficheRetour" aria-label="Retour">←</button><div class="titre" id="ficheTitreBarre"></div></div>
   <div id="ficheContenu"></div>
+</div>
+
+<!-- Écrire / corriger une recette -->
+<div id="editeur" class="panneau masque">
+  <div class="barre"><button class="retour" id="editeurFermer" aria-label="Fermer">✕</button><div class="titre" id="editeurTitre">Nouvelle recette</div>
+    <button class="btn" id="editeurOk" style="padding:9px 14px">Enregistrer</button></div>
+  <div class="contenu form" id="editeurContenu"></div>
 </div>
 
 <!-- Mode cuisine -->
 <div id="cuisine" class="panneau masque">
   <div class="barre">
-    <button class="retour" id="cuisineFermer">✕</button>
+    <button class="retour" id="cuisineFermer" aria-label="Fermer">✕</button>
     <div class="titre"><span class="num" id="cuisineNum"></span></div>
     <button class="petitBtn" id="cuisineIng">Ingrédients</button>
   </div>
   <div id="noteCuisine" class="masque"></div>
   <div id="ingCuisine" class="masque"></div>
   <div class="texteEtape" id="cuisineTexte"></div>
+  <div class="points" id="cuisinePoints"></div>
   <div class="minuteurs" id="cuisineMinuteurs"></div>
   <div class="bas">
     <button class="btn second" id="cuisinePrec">← Précédente</button>
@@ -263,35 +472,34 @@
   </div>
 </div>
 
-<!-- Choix (recette pour un jour, ou jour pour une recette) -->
+<!-- Choix dans une feuille du bas -->
 <div id="fondChoix" class="fond masque"><div class="feuille" id="feuilleChoix"></div></div>
 
-<!-- Au magasin : liste à cocher -->
+<!-- Au magasin -->
 <div id="magasin" class="panneau masque">
-  <div class="barre"><button class="retour" id="magasinFermer">✕</button><div class="titre" id="magasinTitre">Au magasin</div></div>
+  <div class="barre"><button class="retour" id="magasinFermer" aria-label="Fermer">✕</button><div class="titre" id="magasinTitre">Au magasin</div></div>
   <div class="contenu" id="magasinContenu"></div>
 </div>
 
 <!-- Historique -->
 <div id="histo" class="panneau masque">
-  <div class="barre"><button class="retour" id="histoFermer">←</button><div class="titre">Ce qu’on a mangé</div></div>
+  <div class="barre"><button class="retour" id="histoFermer" aria-label="Retour">←</button><div class="titre">Ce qu’on a mangé</div></div>
   <div class="contenu" id="histoContenu" style="padding-top:12px"></div>
 </div>
 
 <!-- Premier lancement -->
 <div id="accueil" class="panneau masque"><div class="contenu" id="accueilContenu"></div></div>
-
-<!-- Installer l'appli (ouverte depuis le navigateur) -->
 <div id="installer" class="panneau ecranSimple masque"><div class="contenu" id="installerContenu"></div></div>
-<!-- Connexion Google -->
 <div id="connexion" class="panneau ecranSimple masque"><div class="contenu" id="connexionContenu"></div></div>
-<!-- Choix de la bibliothèque (nouvelle ou partagée) -->
 <div id="depart" class="panneau ecranSimple masque"><div class="contenu" id="departContenu"></div></div>
 
+<div id="barreMinuteurs" class="masque"></div>
+<div id="alarme" class="masque" role="alertdialog" aria-live="assertive"></div>
 <div id="toast" class="masque"></div>
 
 <script src="config.js"></script>
 <script src="donnees.js"></script>
+<script src="fetes.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
