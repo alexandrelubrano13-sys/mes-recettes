@@ -9,7 +9,7 @@
   var ficheId = null, fichePers = 2;
   var filtre = 'tous', indexSuggestion = 0;
   var M = Donnees.memoire;
-  var VERSION_APPLI = '3.4';
+  var VERSION_APPLI = '3.5';
   var CATEGORIES = ['Plat', 'Entrée', 'Soupe', 'Dessert', 'Apéro', 'Petit-déj', 'Enfants', 'Fête'];
   /* Ingrédients qui rendent une recette non végétarienne */
   var VIANDE = ['boeuf', 'steak', 'hache', 'porc', 'veau', 'agneau', 'gigot', 'poulet', 'volaille', 'dinde', 'canard', 'magret', 'lardon', 'jambon',
@@ -102,6 +102,40 @@
     if (!m[1] && !/min/i.test(t)) return 0;
     return h * 60 + mn;
   }
+  /* Pâtisseries, biscuits… : la recette se compte en pièces (« 30 bredele »), pas en personnes.
+     On garde alors la quantité de la recette au lieu de la ramener au nombre de personnes. */
+  function estFournee(r) {
+    if (!r) return false;
+    if (r.rendement === 'personnes') return false;
+    if (r.rendement) return true;
+    return (r.portions || 0) >= 12;
+  }
+  function uniteFournee(r) { return r && r.rendement && r.rendement !== 'personnes' ? r.rendement : 'pièces'; }
+  function qteTexte(r, n, court) {
+    if (!estFournee(r)) return n + (court ? ' p.' : ' pers.');
+    var u = uniteFournee(r);
+    return n + ' ' + (court && u.length > 8 ? u.slice(0, 7) + '.' : u);
+  }
+  function pasQuantite(r) { return estFournee(r) ? Math.max(1, Math.round((r.portions || 2) / 2)) : 1; }
+  function bornerQuantite(r, n) {
+    if (!estFournee(r)) return Math.max(1, Math.min(12, n));
+    var pas = pasQuantite(r);
+    return Math.max(pas, Math.min((r.portions || 2) * 6, n));
+  }
+  function quantiteDefaut(r) { return estFournee(r) ? (r.portions || 1) : D.personnesDefaut; }
+  /* Entrée, plat ou dessert : d'après les catégories choisies, sinon d'après le nom */
+  var NOMS_TYPE = { entree: 'Entrée', plat: 'Plat', dessert: 'Dessert' }, ORDRE_TYPE = { entree: 0, plat: 1, dessert: 2 };
+  function typePlat(r) {
+    var c = (r && r.categories) || [];
+    if (c.indexOf('Dessert') >= 0) return 'dessert';
+    if (c.indexOf('Entrée') >= 0 || c.indexOf('Soupe') >= 0) return 'entree';
+    if (c.indexOf('Plat') >= 0) return 'plat';
+    var n = norm(r && r.nom);
+    if (/(^|[^a-z])(gateau|cake|cookie|brownie|muffin|madeleine|bredele|sable|biscuit|tiramisu|mousse au chocolat|fondant|clafoutis|flan|creme brulee|creme dessert|panna cotta|compote|crumble|cheesecake|macaron|meringue|glace|sorbet|beignet|gaufre|brioche|financier|cannele|eclair|tartelette|charlotte|buche|galette des rois|pain d.epices|tarte aux pommes|tarte au citron|tarte tatin|ile flottante|riz au lait|mousse au)/.test(n)) return 'dessert';
+    if (/(^|[^a-z])(veloute|soupe|potage|salade|verrine|terrine|tartare|carpaccio|gaspacho|entree|oeufs mimosa)/.test(n)) return 'entree';
+    return 'plat';
+  }
+  function etiquetteType(r) { var t = typePlat(r); return '<span class="typePlat t-' + t + '">' + NOMS_TYPE[t] + '</span>'; }
   function estRapide(r) { var n = minutes(r.temps); return n > 0 && n <= 30; }
   function estVege(r) {
     if (!r.ingredients || !r.ingredients.length) return false;
@@ -285,7 +319,7 @@
   function hachage(t) { var h = 0; for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return Math.abs(h); }
   function suggestions() {
     var fete = recettesPourFete(evDuJour).map(function (r) { return r.id; }), a = aujourdhui();
-    return D.recettes.map(function (r) {
+    return D.recettes.filter(function (r) { return typePlat(r) === 'plat'; }).map(function (r) {
       var s = 0, raisons = [], sais = ingredientsDeSaison(r), der = derniereFois(r.id);
       if (fete.indexOf(r.id) >= 0) { s += 8; raisons.push(evDuJour.titre.replace(/ !$/, '')); }
       if (r.favori) { s += 3; raisons.push('❤️ favorite'); }
@@ -305,12 +339,13 @@
     var z = $('suggestion');
     if (!D.recettes.length) { z.innerHTML = ''; return; }
     var a = aujourdhui(), moment = momentActuel();
-    var prevu = D.planning.filter(function (p) { return p.date === a && (p.repas || 'soir') === moment && recette(p.id) && !estCuisinee(p.id, a); })[0];
+    var prevus = D.planning.filter(function (p) { return p.date === a && (p.repas || 'soir') === moment && recette(p.id) && !estCuisinee(p.id, a); });
+    var prevu = prevus.filter(function (p) { return typePlat(recette(p.id)) === 'plat'; })[0] || prevus[0];
     var h;
     if (prevu) {
       var rp = recette(prevu.id);
       h = '<div class="suggestion"><div class="haut">Au menu ce ' + moment + '<span>🍽️</span></div><div class="corps">' + vignette(rp) +
-        '<div style="flex:1;min-width:0"><div class="nom">' + esc(rp.nom) + '</div><div class="pourquoi">' + esc([rp.temps, prevu.personnes + ' pers.'].filter(Boolean).join(' · ')) + '</div>' +
+        '<div style="flex:1;min-width:0"><div class="nom">' + esc(rp.nom) + '</div><div class="pourquoi">' + esc([rp.temps, qteTexte(rp, prevu.personnes)].filter(Boolean).join(' · ')) + '</div>' +
         '<div class="actions"><button class="btn accent" data-cuisiner="' + esc(rp.id) + '" data-pers="' + prevu.personnes + '">🍳 Cuisiner</button><button class="btn second" data-voir="' + esc(rp.id) + '">Voir</button></div></div></div></div>';
     } else {
       var liste = suggestions();
@@ -343,7 +378,12 @@
     if (D.recettes.some(function (r) { return ingredientsDeSaison(r).length; })) f.push(['saison', '🥕 De saison']);
     if (D.recettes.some(estVege)) f.push(['vege', '🌱 Végé']);
     if (D.recettes.some(function (r) { return r.etoiles >= 4; })) f.push(['etoiles', '★ Les mieux notées']);
-    CATEGORIES.forEach(function (c) { if (D.recettes.some(function (r) { return r.categories.indexOf(c) >= 0; })) f.push(['cat:' + c, c]); });
+    [['entree', '🥗 Entrées'], ['plat', '🍲 Plats'], ['dessert', '🍰 Desserts']].forEach(function (t) {
+      if (D.recettes.some(function (r) { return typePlat(r) === t[0]; })) f.push(['type:' + t[0], t[1]]);
+    });
+    CATEGORIES.forEach(function (c) {
+      if (['Entrée', 'Plat', 'Dessert'].indexOf(c) < 0 && D.recettes.some(function (r) { return r.categories.indexOf(c) >= 0; })) f.push(['cat:' + c, c]);
+    });
     return f;
   }
   function passeFiltre(r) {
@@ -353,6 +393,7 @@
     if (filtre === 'vege') return estVege(r);
     if (filtre === 'etoiles') return r.etoiles >= 4;
     if (filtre.indexOf('cat:') === 0) return r.categories.indexOf(filtre.slice(4)) >= 0;
+    if (filtre.indexOf('type:') === 0) return typePlat(r) === filtre.slice(5);
     return true;
   }
   function etoilesTexte(n) { return n ? '<span class="etoilesMini">' + '★★★★★'.slice(0, n) + '</span>' : ''; }
@@ -441,7 +482,7 @@
   /* ------------------------------------------------ Fiche recette */
   function ouvrirFiche(id) {
     var r = recette(id); if (!r) return;
-    ficheId = id; fichePers = D.personnesDefaut || r.portions;
+    ficheId = id; fichePers = quantiteDefaut(r);
     afficherFiche();
     $('fiche').classList.remove('masque'); $('fiche').scrollTop = 0;
   }
@@ -462,7 +503,7 @@
       '<div class="etoiles" id="fEtoiles">' + [1, 2, 3, 4, 5].map(function (n) { return '<button data-etoile="' + n + '" class="' + (n <= r.etoiles ? 'on' : '') + '" aria-label="' + n + ' étoile' + (n > 1 ? 's' : '') + '">★</button>'; }).join('') + '</div>' +
       ((r.categories.length || auto.length) ? '<div class="puces">' + r.categories.map(function (c) { return '<span class="puceCat">' + esc(c) + '</span>'; }).join('') +
         auto.map(function (c) { return '<span class="puceCat auto">' + esc(c) + '</span>'; }).join('') + '</div>' : '') +
-      '<div class="infos" style="margin-top:8px">' + esc([r.temps ? '⏱ ' + r.temps : '', 'Recette prévue pour ' + r.portions].filter(Boolean).join(' · ')) + '</div>' +
+      '<div class="infos" style="margin-top:8px">' + esc([r.temps ? '⏱ ' + r.temps : '', estFournee(r) ? 'Recette pour ' + r.portions + ' ' + uniteFournee(r) : 'Recette prévue pour ' + r.portions].filter(Boolean).join(' · ')) + '</div>' +
       (prevus.length ? '<div class="infos" style="color:var(--ok);font-weight:700;margin-top:6px">📅 Prévue ' + prevus.map(function (p) { return nomJour(p.date, true) + ' ' + nomMoment(p.repas); }).join(', ') + '</div>' : '') +
       (h.length ? '<div class="infos" style="margin-top:4px">🕘 Faite ' + h.length + ' fois · dernière fois ' + nomJour(h[0].date, true).toLowerCase() + '</div>' : '') +
       (r.note ?
@@ -474,7 +515,7 @@
         '<button class="btn second" id="fFaite">' + (estCuisinee(r.id, aujourdhui()) ? '✓ Cuisinée aujourd’hui' : '✓ On l’a faite aujourd’hui') + '</button>' +
       '</div>' +
       '<h2 style="display:flex;justify-content:space-between;align-items:center">Ingrédients ' +
-        '<span class="personnes"><button data-fp="-1" aria-label="Moins">−</button><span>' + fichePers + ' pers.</span><button data-fp="1" aria-label="Plus">+</button></span></h2>' +
+        '<span class="personnes"><button data-fp="-1" aria-label="Moins">−</button><span>' + esc(qteTexte(r, fichePers)) + '</span><button data-fp="1" aria-label="Plus">+</button></span></h2>' +
       (r.ingredients.length ? '<ul class="ingredients">' + r.ingredients.map(function (i) {
         var t = texteIngredient(i, f);
         return '<li><span>' + esc(t.nom) + '</span><span class="q">' + esc(t.q) + '</span></li>';
@@ -492,7 +533,7 @@
   $('ficheContenu').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
     var r = recette(ficheId); if (!r) return;
-    if (b.hasAttribute('data-fp')) { fichePers = Math.max(1, Math.min(12, fichePers + Number(b.getAttribute('data-fp')))); afficherFiche(); return; }
+    if (b.hasAttribute('data-fp')) { fichePers = bornerQuantite(r, fichePers + Number(b.getAttribute('data-fp')) * pasQuantite(r)); afficherFiche(); return; }
     if (b.id === 'fFavori') {
       r.favori = !r.favori; vibrer(20);
       appel('majRecette', r.id, { favori: r.favori }).catch(signalerErreur);
@@ -553,6 +594,7 @@
         if (b.id === 'relTout') {
           if (!confirm('Remplacer le nom, les ingrédients et les étapes par ceux du site ? (tes corrections à la main seront perdues)')) return;
           champs = { image: choisie, nom: n.nom, portions: n.portions, temps: n.temps, ingredients: n.ingredients, etapes: n.etapes };
+          if (n.rendement) champs.rendement = n.rendement;
         }
         if (!champs) return;
         Object.keys(champs).forEach(function (k) { r[k] = champs[k]; });
@@ -566,7 +608,7 @@
   /* La recette en texte, pour un SMS */
   function texteRecette(r, pers) {
     var f = pers / (r.portions || 2);
-    return r.nom + '\n' + ['Pour ' + pers + ' personne' + (pers > 1 ? 's' : ''), r.temps].filter(Boolean).join(' · ') +
+    return r.nom + '\n' + [estFournee(r) ? 'Pour ' + pers + ' ' + uniteFournee(r) : 'Pour ' + pers + ' personne' + (pers > 1 ? 's' : ''), r.temps].filter(Boolean).join(' · ') +
       '\n\nIngrédients :\n' + r.ingredients.map(function (i) { var t = texteIngredient(i, f); return '- ' + t.nom + (t.q ? ' : ' + t.q : ''); }).join('\n') +
       '\n\nPréparation :\n' + r.etapes.map(function (e, i) { return (i + 1) + '. ' + e; }).join('\n') +
       (r.note ? '\n\nAstuce : ' + r.note : '') +
@@ -583,7 +625,7 @@
   function ouvrirEditeur(id) {
     var r = id ? recette(id) : null;
     edition = {
-      id: id, url: r ? r.url : '', nom: r ? r.nom : '', portions: r ? r.portions : (D.personnesDefaut || 4), temps: r ? r.temps : '', image: r ? r.image : '',
+      id: id, url: r ? r.url : '', rendement: r ? (estFournee(r) ? uniteFournee(r) : 'personnes') : 'personnes', nom: r ? r.nom : '', portions: r ? r.portions : (D.personnesDefaut || 4), temps: r ? r.temps : '', image: r ? r.image : '',
       categories: r ? r.categories.slice() : [],
       ingredients: r ? r.ingredients.map(ligneIngredient).join('\n') : '',
       etapes: r ? r.etapes.join('\n\n') : ''
@@ -602,8 +644,11 @@
       '<label for="edNom">Nom de la recette</label><input class="champ" id="edNom" value="' + esc(e.nom) + '" placeholder="Ex. Hachis parmentier de mamie">' +
       '<label for="edUrl">Lien de la recette sur internet</label><input class="champ" id="edUrl" type="url" inputmode="url" value="' + esc(e.url) + '" placeholder="https://… (facultatif)">' +
         '<div class="aide">Après avoir changé le lien, touche « 🔄 Relire sur le site » dans la fiche pour reprendre la photo ou la recette.</div>' +
-      '<div class="ligne2"><div><label for="edPortions">Pour combien ?</label><input class="champ" id="edPortions" type="number" min="1" max="20" value="' + esc(e.portions) + '"></div>' +
-        '<div><label for="edTemps">Temps total</label><input class="champ" id="edTemps" value="' + esc(e.temps) + '" placeholder="Ex. 45 min"></div></div>' +
+      '<div class="ligne2"><div><label for="edPortions">La recette donne</label><input class="champ" id="edPortions" type="number" min="1" max="200" value="' + esc(e.portions) + '"></div>' +
+        '<div><label for="edUnite">en</label><input class="champ" id="edUnite" list="unitesRecette" value="' + esc(e.rendement) + '" placeholder="personnes">' +
+        '<datalist id="unitesRecette"><option value="personnes"><option value="pièces"><option value="gâteaux"><option value="biscuits"><option value="parts"><option value="crêpes"><option value="verrines"></datalist></div></div>' +
+        '<div class="aide">« personnes » : les quantités suivent le nombre de convives. Autre chose (biscuits, gâteaux…) : la recette garde sa quantité, et tu choisis combien de fournées.</div>' +
+      '<label for="edTemps">Temps total</label><input class="champ" id="edTemps" value="' + esc(e.temps) + '" placeholder="Ex. 45 min">' +
       '<label>Catégories</label><div class="choixCat" id="edCats">' + CATEGORIES.map(function (c) {
         return '<button type="button" data-cat="' + esc(c) + '" class="' + (e.categories.indexOf(c) >= 0 ? 'on' : '') + '">' + esc(c) + '</button>';
       }).join('') + '</div>' +
@@ -615,6 +660,8 @@
   }
   function lireEditeur() {
     edition.nom = $('edNom').value.trim(); edition.url = ($('edUrl').value.match(/https?:\/\/[^\s"'<>]+/i) || [''])[0]; edition.portions = Number($('edPortions').value) || 2;
+    edition.rendement = $('edUnite').value.trim().toLowerCase().slice(0, 20);
+    if (!edition.rendement || /^pers/.test(edition.rendement)) edition.rendement = 'personnes';
     edition.temps = $('edTemps').value.trim(); edition.ingredients = $('edIng').value; edition.etapes = $('edEtapes').value;
   }
   $('editeurContenu').addEventListener('click', function (ev) {
@@ -668,7 +715,7 @@
       .map(function (l) { return Donnees.lireIngredient(l); }).filter(function (i) { return i.nom; });
     var t = e.etapes.replace(/\r/g, '').trim();
     var etapes = (/\n\s*\n/.test(t) ? t.split(/\n\s*\n/) : t.split('\n')).map(function (x) { return x.trim(); }).filter(String);
-    var champs = { url: e.url, nom: e.nom, portions: e.portions, temps: e.temps, image: e.image, categories: e.categories, ingredients: ingredients, etapes: etapes };
+    var champs = { url: e.url, rendement: e.rendement, nom: e.nom, portions: e.portions, temps: e.temps, image: e.image, categories: e.categories, ingredients: ingredients, etapes: etapes };
     var r;
     if (e.id) {
       r = recette(e.id);
@@ -715,20 +762,31 @@
   /* Quelle recette pour ce jour-là ? (avec recherche) */
   function choisirRecette(jour, moment) {
     if (!D.recettes.length) { toast('Ajoute d’abord une recette dans l’onglet Recettes.'); return; }
+    /* Ce qui est déjà prévu pour ce repas : on propose d'abord ce qui manque (plat, puis entrée ou dessert) */
+    var deja = D.planning.filter(function (p) { return p.date === jour && (p.repas || 'soir') === moment && recette(p.id); })
+      .map(function (p) { return typePlat(recette(p.id)); });
+    var typeChoix = deja.indexOf('plat') < 0 ? 'plat' : 'tous';
     ouvrirChoix('<h3>' + nomJour(jour) + ' · ' + moment + '</h3>' +
+      '<div class="filtres" id="typesChoix">' + [['tous', 'Tout'], ['entree', '🥗 Entrée'], ['plat', '🍲 Plat'], ['dessert', '🍰 Dessert']].map(function (t) {
+        return '<button data-type="' + t[0] + '">' + t[1] + '</button>';
+      }).join('') + '</div>' +
       '<input type="search" class="recherche" id="chercheChoix" placeholder="🔎 Chercher">' +
       '<div id="listeChoix"></div>');
     function liste() {
+      Array.prototype.forEach.call(document.querySelectorAll('#typesChoix button'), function (b) { b.classList.toggle('actif', b.getAttribute('data-type') === typeChoix); });
       var q = norm($('chercheChoix').value);
-      var l = D.recettes.filter(function (r) { return !q || norm(r.nom).indexOf(q) >= 0; })
+      var l = D.recettes.filter(function (r) { return (!q || norm(r.nom).indexOf(q) >= 0) && (typeChoix === 'tous' || typePlat(r) === typeChoix); })
         .sort(function (a, b) { return (b.favori ? 1 : 0) - (a.favori ? 1 : 0); });
       $('listeChoix').innerHTML = l.map(function (r) {
-        return '<button class="choix" data-rid="' + esc(r.id) + '">' + vignette(r) + '<span>' + (r.favori ? '♥ ' : '') + esc(r.nom) + '</span></button>';
+        return '<button class="choix" data-rid="' + esc(r.id) + '">' + vignette(r) + '<span>' + (r.favori ? '♥ ' : '') + esc(r.nom) + '<br>' + etiquetteType(r) + '</span></button>';
       }).join('') || '<p class="infos">Aucune recette ne correspond.</p>';
     }
     liste();
-    $('chercheChoix').addEventListener('input', liste);
+    /* Taper un nom cherche dans toutes les recettes (entrées, plats et desserts) */
+    $('chercheChoix').addEventListener('input', function () { if ($('chercheChoix').value) typeChoix = 'tous'; liste(); });
     $('feuilleChoix').onclick = function (e) {
+      var t = e.target.closest('[data-type]');
+      if (t) { typeChoix = t.getAttribute('data-type'); liste(); return; }
       var b = e.target.closest('[data-rid]'); if (!b) return;
       ajouterAuPlanning(jour, b.getAttribute('data-rid'), D.personnesDefaut, moment);
       fermerChoix();
@@ -771,6 +829,8 @@
     appel('enregistrerPlanning', D.planning).catch(signalerErreur);
   }
   function ajouterAuPlanning(jour, id, pers, moment) {
+    var rp = recette(id);
+    if (estFournee(rp) && (!pers || pers === D.personnesDefaut)) pers = rp.portions;
     D.planning.push({ date: jour, id: id, personnes: pers || D.personnesDefaut, repas: moment === 'midi' ? 'midi' : 'soir' });
     sauverPlanning(); afficherSemaine(); afficherCourses(); afficherSuggestion();
   }
@@ -786,17 +846,18 @@
         '<div class="tete">' + nomJour(j) + (j === a ? ' <span class="tag">AUJOURD’HUI</span>' : '') + '</div>' +
         ['midi', 'soir'].map(function (m) {
           var repas = D.planning.map(function (p, i) { return { p: p, i: i }; })
-            .filter(function (x) { return x.p.date === j && (x.p.repas || 'soir') === m && recette(x.p.id); });
+            .filter(function (x) { return x.p.date === j && (x.p.repas || 'soir') === m && recette(x.p.id); })
+            .sort(function (u, w) { return ORDRE_TYPE[typePlat(recette(u.p.id))] - ORDRE_TYPE[typePlat(recette(w.p.id))]; });
           return '<div class="moment"><div class="lib">' + (m === 'midi' ? '☀️ Midi' : '🌙 Soir') + '</div><div class="repas">' +
             repas.map(function (x) {
               var r = recette(x.p.id), cuit = estCuisinee(r.id, j);
               return '<div class="prevu' + (cuit ? ' cuit' : '') + '"><span data-ouvrir="' + esc(r.id) + '">' + vignette(r) + '</span>' +
-                '<div class="n" data-ouvrir="' + esc(r.id) + '">' + esc(r.nom) + '<small>' + esc(r.temps || '') + '</small></div>' +
+                '<div class="n" data-ouvrir="' + esc(r.id) + '">' + (repas.length > 1 ? etiquetteType(r) : '') + esc(r.nom) + '<small>' + esc(r.temps || '') + '</small></div>' +
                 '<button class="x" data-retirer="' + x.i + '" aria-label="Retirer">✕</button></div>' +
-                '<div class="sousPrevu"><div class="personnes"><button data-pp="' + x.i + '" data-d="-1" aria-label="Moins">−</button><span>' + x.p.personnes + ' p.</span><button data-pp="' + x.i + '" data-d="1" aria-label="Plus">+</button></div>' +
+                '<div class="sousPrevu"><div class="personnes"><button data-pp="' + x.i + '" data-d="-1" aria-label="Moins">−</button><span>' + esc(qteTexte(r, x.p.personnes, true)) + '</span><button data-pp="' + x.i + '" data-d="1" aria-label="Plus">+</button></div>' +
                 (j <= a ? '<button class="fait' + (cuit ? ' ok' : '') + '" data-faite="' + x.i + '">' + (cuit ? '✓ Faite' : 'On l’a faite ?') + '</button>' : '') + '</div>';
             }).join('') +
-            (repas.length ? '' : '<button class="plus" data-ajout="' + j + '" data-moment="' + m + '">+ Ajouter</button>') + '</div></div>';
+            '<button class="plus' + (repas.length ? ' petit' : '') + '" data-ajout="' + j + '" data-moment="' + m + '">' + (repas.length ? '+ Entrée, plat ou dessert' : '+ Ajouter') + '</button></div></div>';
         }).join('') + '</div>';
     }
     $('listeJours').innerHTML = h;
@@ -813,7 +874,8 @@
     if (t.hasAttribute('data-ouvrir')) { ouvrirFiche(t.getAttribute('data-ouvrir')); return; }
     if (t.hasAttribute('data-pp')) {
       var p = D.planning[Number(t.getAttribute('data-pp'))];
-      p.personnes = Math.max(1, Math.min(12, p.personnes + Number(t.getAttribute('data-d'))));
+      var rq = recette(p.id);
+      p.personnes = bornerQuantite(rq, p.personnes + Number(t.getAttribute('data-d')) * pasQuantite(rq));
     }
     if (t.hasAttribute('data-retirer')) D.planning.splice(Number(t.getAttribute('data-retirer')), 1);
     sauverPlanning(); afficherSemaine(); afficherCourses(); afficherSuggestion();
@@ -981,7 +1043,7 @@
     $('choixRepas').innerHTML = repas.length ? '<div class="bloc"><div class="tete">🍽️ Repas pris en compte</div>' + repas.map(function (p) {
       var k = cleRepas(p), r = recette(p.id);
       return '<label class="coche"><input type="checkbox" data-repas="' + esc(k) + '"' + (D.courses.exclu[k] ? '' : ' checked') + '>' +
-        '<span class="n">' + esc(r.nom) + '<small>' + nomJour(p.date, true) + ' ' + nomMoment(p.repas) + ' · ' + p.personnes + ' pers.</small></span></label>';
+        '<span class="n">' + esc(r.nom) + '<small>' + nomJour(p.date, true) + ' ' + nomMoment(p.repas) + ' · ' + esc(qteTexte(r, p.personnes)) + '</small></span></label>';
     }).join('') + '</div>' : '';
     if (!liste.length) {
       $('listeCourses').innerHTML = '<div class="vide">' + illus('panier') + '<b>La liste est vide</b><br>Planifie des recettes dans l’onglet <b>Semaine</b> : la liste se fait toute seule. Tu peux aussi ajouter des articles ci-dessus.</div>';
@@ -1348,7 +1410,7 @@
   var cuisine = { id: null, pers: 2, etape: 0 }, verrouEcran = null;
   function ouvrirCuisine(id, pers, etape) {
     var r = recette(id); if (!r) return;
-    cuisine = { id: id, pers: pers || D.personnesDefaut, etape: Math.min(etape || 0, Math.max(0, r.etapes.length - 1)) };
+    cuisine = { id: id, pers: pers || quantiteDefaut(r), etape: Math.min(etape || 0, Math.max(0, r.etapes.length - 1)) };
     $('ingCuisine').classList.add('masque');
     $('cuisine').classList.remove('masque'); $('cuisine').scrollTop = 0;
     garderEcranAllume();
@@ -1529,7 +1591,7 @@
     var b = e.target.closest('[data-barre]'); if (!b) return;
     var t = minuteurs[b.getAttribute('data-barre')]; if (!t) return;
     if (t.sonne) { ouvrirAlarme(b.getAttribute('data-barre')); return; }
-    if (t.recette && recette(t.recette)) ouvrirCuisine(t.recette, cuisine.id === t.recette ? cuisine.pers : D.personnesDefaut, t.etape);
+    if (t.recette && recette(t.recette)) ouvrirCuisine(t.recette, cuisine.id === t.recette ? cuisine.pers : quantiteDefaut(recette(t.recette)), t.etape);
     else reglerMinuteur(b.getAttribute('data-barre'));
   });
 

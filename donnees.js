@@ -17,9 +17,9 @@
   var F_RECETTES = 'Recettes', F_PLANNING = 'Planning', F_RAYONS = 'Rayons', F_PLACARD = 'Placard',
       F_REGLAGES = 'Réglages', F_HISTORIQUE = 'Historique', F_COURSES = 'Courses';
   var ONGLETS = [F_RECETTES, F_PLANNING, F_RAYONS, F_PLACARD, F_REGLAGES, F_HISTORIQUE, F_COURSES];
-  var COL_RECETTES = ['id', 'url', 'nom', 'image', 'portions', 'temps', 'ingredients', 'etapes', 'ajouteeLe', 'note', 'favori', 'etoiles', 'categories'];
+  var COL_RECETTES = ['id', 'url', 'nom', 'image', 'portions', 'temps', 'ingredients', 'etapes', 'ajouteeLe', 'note', 'favori', 'etoiles', 'categories', 'rendement'];
   /* Colonne de chaque champ modifiable d'une recette */
-  var COLONNE = { url: 'B', nom: 'C', image: 'D', portions: 'E', temps: 'F', ingredients: 'G', etapes: 'H', note: 'J', favori: 'K', etoiles: 'L', categories: 'M' };
+  var COLONNE = { url: 'B', nom: 'C', image: 'D', portions: 'E', temps: 'F', ingredients: 'G', etapes: 'H', note: 'J', favori: 'K', etoiles: 'L', categories: 'M', rendement: 'N' };
 
   /* ---------------------------------------------------------------- Modèles de magasin
      Rayons dans l'ordre du parcours : nom, emoji, mots-clés (sans accents, en minuscules).
@@ -396,7 +396,8 @@
       id: texte(l[0]), url: texte(l[1]), nom: texte(l[2]), image: texte(l[3]), portions: Number(l[4]) || 2, temps: texte(l[5]),
       ingredients: jsonSur(l[6], []), etapes: jsonSur(l[7], []), ajouteeLe: horodatage(l[8]), note: texte(l[9]),
       favori: texte(l[10]) === 'oui', etoiles: Math.max(0, Math.min(5, Number(l[11]) || 0)),
-      categories: texte(l[12]).split(',').map(function (x) { return x.trim(); }).filter(String)
+      categories: texte(l[12]).split(',').map(function (x) { return x.trim(); }).filter(String),
+      rendement: texte(l[13])
     };
   }
   function lignePlanning(l) {
@@ -419,7 +420,7 @@
   }
   function donnees() {
     return preparer().then(function () {
-      var r = [plage(F_RECETTES, 'A2:M'), plage(F_PLANNING, 'A2:D'), plage(F_RAYONS, 'A2:C'), plage(F_PLACARD, 'A2:A'),
+      var r = [plage(F_RECETTES, 'A2:N'), plage(F_PLANNING, 'A2:D'), plage(F_RAYONS, 'A2:C'), plage(F_PLACARD, 'A2:A'),
         plage(F_REGLAGES, 'A2:B'), plage(F_HISTORIQUE, 'A2:D'), plage(F_COURSES, 'A2:F')];
       return gapi('GET', SHEETS + '/' + CTX.id + '/values:batchGet?' + r.map(function (x) { return 'ranges=' + encodeURIComponent(x); }).join('&') + '&' + BRUT);
     }).then(function (j) {
@@ -454,8 +455,9 @@
       return lireValeurs(F_RECETTES, 'A2:A').then(function (ids) {
         if (ids.some(function (l) { return texte(l[0]) === rec.id; })) return { recette: rec, deja: true };
         rec.ajouteeLe = Date.now(); rec.note = '';
-        return ajouterLignes(F_RECETTES, 'A:J', [[rec.id, rec.url, rec.nom, rec.image, rec.portions, rec.temps,
-          JSON.stringify(rec.ingredients), JSON.stringify(rec.etapes), horodatageTexte(new Date()), '']])
+        rec.rendement = rec.rendement || '';
+        return ajouterLignes(F_RECETTES, 'A:N', [[rec.id, rec.url, rec.nom, rec.image, rec.portions, rec.temps,
+          JSON.stringify(rec.ingredients), JSON.stringify(rec.etapes), horodatageTexte(new Date()), '', '', '', '', rec.rendement]])
           .then(function () { return { recette: rec, deja: false }; });
       });
     });
@@ -529,10 +531,10 @@
     ajouterRecette: function (rec) {
       return lireValeurs(F_RECETTES, 'A2:A').then(function (ids) {
         if (ids.some(function (l) { return texte(l[0]) === rec.id; })) return null;
-        return ecrirePlusieurs([{ range: plage(F_RECETTES, 'K1:M1'), values: [['favori', 'etoiles', 'categories']] }]).then(function () {
-          return ajouterLignes(F_RECETTES, 'A:M', [[rec.id, rec.url || '', rec.nom, rec.image || '', Number(rec.portions) || 2, rec.temps || '',
+        return ecrirePlusieurs([{ range: plage(F_RECETTES, 'K1:N1'), values: [['favori', 'etoiles', 'categories', 'rendement']] }]).then(function () {
+          return ajouterLignes(F_RECETTES, 'A:N', [[rec.id, rec.url || '', rec.nom, rec.image || '', Number(rec.portions) || 2, rec.temps || '',
             JSON.stringify(rec.ingredients || []), JSON.stringify(rec.etapes || []), horodatageTexte(new Date()), rec.note || '',
-            rec.favori ? 'oui' : '', rec.etoiles || '', (rec.categories || []).join(', ')]]);
+            rec.favori ? 'oui' : '', rec.etoiles || '', (rec.categories || []).join(', '), rec.rendement || '']]);
         });
       });
     },
@@ -542,7 +544,7 @@
         var i = -1;
         l.forEach(function (x, k) { if (i < 0 && texte(x[0]) === String(id)) i = k; });
         if (i < 0) return null;
-        var data = [{ range: plage(F_RECETTES, 'J1:M1'), values: [['note', 'favori', 'etoiles', 'categories']] }];
+        var data = [{ range: plage(F_RECETTES, 'J1:N1'), values: [['note', 'favori', 'etoiles', 'categories', 'rendement']] }];
         Object.keys(champs || {}).forEach(function (k) {
           if (!COLONNE[k]) return;
           var v = champs[k];

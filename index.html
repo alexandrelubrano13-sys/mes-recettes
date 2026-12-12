@@ -211,6 +211,11 @@
   .prevu img, .prevu .sansImg { width: 46px; height: 46px; border-radius: 12px; object-fit: cover; background: var(--carte2); flex: none; font-size: 1.4rem; }
   .prevu .n { flex: 1; min-width: 0; font-weight: 700; font-size: .9rem; line-height: 1.25; }
   .prevu .n small { display: block; color: var(--doux); font-weight: 600; margin-top: 2px; }
+  .typePlat { display: inline-block; font-size: .66rem; font-weight: 800; border-radius: 6px; padding: 1px 6px; margin-right: 5px; vertical-align: 1px; background: var(--prim-clair); color: var(--prim); }
+  :root[data-theme="sombre"] .typePlat { color: #CFE0F2; }
+  .typePlat.t-entree { background: var(--ok-clair); color: var(--ok); }
+  .typePlat.t-dessert { background: var(--accent-clair); color: var(--accent-txt); }
+  .plus.petit { padding: 4px 10px; font-size: .78rem; margin-top: 2px; }
   .prevu .x { border: none; background: none; color: var(--pale); font-size: 1.1rem; padding: 6px; }
   .sousPrevu { display: flex; align-items: center; gap: 8px; padding: 2px 0 6px; flex-wrap: wrap; }
   .sousPrevu .fait { margin-top: 0; }
