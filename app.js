@@ -9,7 +9,7 @@
   var ficheId = null, fichePers = 2;
   var filtre = 'tous', indexSuggestion = 0;
   var M = Donnees.memoire;
-  var VERSION_APPLI = '3.2';
+  var VERSION_APPLI = '3.3';
   var CATEGORIES = ['Plat', 'Entrée', 'Soupe', 'Dessert', 'Apéro', 'Petit-déj', 'Enfants', 'Fête'];
   /* Ingrédients qui rendent une recette non végétarienne */
   var VIANDE = ['boeuf', 'steak', 'hache', 'porc', 'veau', 'agneau', 'gigot', 'poulet', 'volaille', 'dinde', 'canard', 'magret', 'lardon', 'jambon',
@@ -46,8 +46,16 @@
   function vibrer(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
   function recette(id) { return D.recettes.filter(function (r) { return r.id === id; })[0]; }
   function vignette(r) {
-    return r && r.image ? '<img src="' + esc(r.image) + '" alt="" loading="lazy">' : '<div class="sansImg">🍲</div>';
+    return r && r.image ? '<img src="' + esc(r.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer" data-photo>' : '<div class="sansImg">🍲</div>';
   }
+  /* Photo introuvable (site qui bloque, adresse périmée) : on met l'icône à la place */
+  document.addEventListener('error', function (e) {
+    var img = e.target;
+    if (!img || img.tagName !== 'IMG' || !img.hasAttribute('data-photo')) return;
+    if (img.classList.contains('photo')) { img.remove(); return; }
+    var d = document.createElement('div'); d.className = 'sansImg'; d.textContent = '🍲';
+    img.replaceWith(d);
+  }, true);
   function court(t, n) { t = String(t || ''); n = n || 26; return t.length > n ? t.slice(0, n - 1).trim() + '…' : t; }
 
   /* ------------------------------------------------ Textes, nombres, unités */
@@ -425,7 +433,7 @@
     if (ingredientsDeSaison(r).length) auto.push('🥕 De saison');
     $('ficheTitreBarre').textContent = r.nom;
     $('ficheContenu').innerHTML =
-      (r.image ? '<img class="photo" src="' + esc(r.image) + '" alt="">' : '') +
+      (r.image ? '<img class="photo" src="' + esc(r.image) + '" alt="" referrerpolicy="no-referrer" data-photo>' : '') +
       '<div class="contenu">' +
       '<div class="titreFiche"><h1>' + esc(r.nom) + '</h1><button class="coeur' + (r.favori ? ' on' : '') + '" id="fFavori" aria-label="Favori">' + (r.favori ? '♥' : '♡') + '</button></div>' +
       '<div class="etoiles" id="fEtoiles">' + [1, 2, 3, 4, 5].map(function (n) { return '<button data-etoile="' + n + '" class="' + (n <= r.etoiles ? 'on' : '') + '" aria-label="' + n + ' étoile' + (n > 1 ? 's' : '') + '">★</button>'; }).join('') + '</div>' +
@@ -453,6 +461,7 @@
       '<div class="actions">' +
         '<button class="btn second" id="fPartager">✉️ Envoyer par SMS</button>' +
         '<button class="btn second" id="fModifier">✏️ Modifier</button>' +
+        (r.url ? '<button class="btn second" id="fRelire">🔄 Relire sur le site</button>' : '') +
         (r.url ? '<button class="btn second" id="fSource">🔗 Voir en ligne</button>' : '') +
         '<button class="btn danger" id="fSupprimer">🗑 Supprimer</button>' +
       '</div></div>';
@@ -480,6 +489,7 @@
     if (b.id === 'fFaite') { basculerCuisinee(r.id, aujourdhui(), fichePers, momentActuel()); afficherFiche(); }
     if (b.id === 'fSource') window.open(r.url, '_blank');
     if (b.id === 'fModifier') ouvrirEditeur(r.id);
+    if (b.id === 'fRelire') relireRecette(r, b);
     if (b.id === 'fPartager') location.href = 'sms:?&body=' + encodeURIComponent(texteRecette(r, fichePers));
     if (b.id === 'fSupprimer') {
       if (!confirm('Supprimer « ' + r.nom + ' » de ta bibliothèque ?')) return;
@@ -490,6 +500,45 @@
     }
   });
   $('ficheRetour').addEventListener('click', function () { $('fiche').classList.add('masque'); });
+
+  /* Relire la recette sur le site : choisir une autre photo, ou tout reprendre (la note, les étoiles,
+     le favori et les catégories sont gardés) */
+  function relireRecette(r, bouton) {
+    bouton.disabled = true; bouton.textContent = 'Lecture…';
+    appel('relireRecette', r.url).then(function (n) {
+      var images = (n.images && n.images.length ? n.images : [n.image]).filter(Boolean);
+      if (r.image && images.indexOf(r.image) < 0 && !/^data:/.test(r.image)) images.push(r.image);
+      var choisie = images[0] || '';
+      ouvrirChoix('<h3>🔄 Ce que dit le site</h3>' +
+        (images.length ? '<p class="infos" style="margin-top:-4px">Touche la bonne photo :</p><div class="choixPhotos">' + images.map(function (u, i) {
+          return '<button data-photo-choix="' + esc(u) + '" class="' + (i === 0 ? 'on' : '') + '"><img src="' + esc(u) + '" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></button>';
+        }).join('') + '</div>' : '<p class="infos">Le site ne donne aucune photo pour cette recette.</p>') +
+        '<p class="infos">Sur le site : <b>' + esc(n.nom) + '</b> · ' + n.ingredients.length + ' ingrédients, ' + n.etapes.length + ' étapes' +
+        ' (dans l’appli : ' + r.ingredients.length + ' et ' + r.etapes.length + ').</p>' +
+        (images.length ? '<button class="btn large" id="relPhoto">🖼 Garder cette photo</button>' : '') +
+        '<button class="btn large second" id="relTout" style="margin-top:8px">Tout reprendre du site</button>' +
+        '<p class="infos" style="text-align:center;margin-top:8px">« Tout reprendre » remplace la photo, le nom, les ingrédients et les étapes. Ta note, tes étoiles, le favori et les catégories sont gardés.</p>');
+      $('feuilleChoix').onclick = function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        if (b.hasAttribute('data-photo-choix')) {
+          choisie = b.getAttribute('data-photo-choix');
+          Array.prototype.forEach.call(document.querySelectorAll('.choixPhotos button'), function (x) { x.classList.toggle('on', x === b); });
+          return;
+        }
+        var champs = null;
+        if (b.id === 'relPhoto') champs = { image: choisie };
+        if (b.id === 'relTout') {
+          if (!confirm('Remplacer le nom, les ingrédients et les étapes par ceux du site ? (tes corrections à la main seront perdues)')) return;
+          champs = { image: choisie, nom: n.nom, portions: n.portions, temps: n.temps, ingredients: n.ingredients, etapes: n.etapes };
+        }
+        if (!champs) return;
+        Object.keys(champs).forEach(function (k) { r[k] = champs[k]; });
+        appel('majRecette', r.id, champs).catch(signalerErreur);
+        fermerChoix(); afficherFiche(); afficherRecettes(); afficherSuggestion();
+        toast(b.id === 'relPhoto' ? '🖼 Photo mise à jour' : '✅ Recette mise à jour depuis le site');
+      };
+    }).catch(signalerErreur).then(function () { bouton.disabled = false; bouton.textContent = '🔄 Relire sur le site'; });
+  }
 
   /* La recette en texte, pour un SMS */
   function texteRecette(r, pers) {
@@ -523,7 +572,7 @@
   function afficherEditeur() {
     var e = edition;
     $('editeurContenu').innerHTML =
-      '<label>Photo</label><div class="photoEdit">' + (e.image ? '<img src="' + esc(e.image) + '" alt="">' : '<div class="sansImg">📷</div>') +
+      '<label>Photo</label><div class="photoEdit">' + (e.image ? '<img src="' + esc(e.image) + '" alt="" referrerpolicy="no-referrer">' : '<div class="sansImg">📷</div>') +
         '<div><button class="btn second" id="edPhoto" type="button">' + (e.image ? 'Changer' : 'Ajouter une photo') + '</button>' +
         (e.image ? ' <button class="lienBtn" id="edSansPhoto" type="button">Retirer</button>' : '') + '</div></div>' +
         '<input type="file" id="edFichier" accept="image/*" class="masque">' +

@@ -703,6 +703,7 @@
     rejoindreFoyer: rejoindreFoyer,
     quitterFoyer: quitterFoyer,
     estEcriture: function (nom) { return !!OPERATIONS[nom]; },
+    relireRecette: function (url) { return lecteur({ action: 'lire', url: url }).then(function (r) { return r.recette; }); },
     lireCourses: function () { return lireValeurs(F_COURSES, 'A2:F').then(lireCoursesLignes); },
     lireIngredient: lireIngredient_,
     ecrire: function (nom, args) { return mettreEnFile(nom, args); },
