@@ -1,7 +1,7 @@
 /* Mes recettes — garde l'appli sur le téléphone pour qu'elle s'ouvre instantanément, même sans réseau.
    À chaque ouverture, la nouvelle version (si elle existe) est téléchargée en arrière-plan
    et utilisée à l'ouverture suivante. Changer VERSION à chaque mise à jour du site. */
-var VERSION = 'mes-recettes-3.3';
+var VERSION = 'mes-recettes-3.4';
 var FICHIERS = ['./', 'index.html', 'app.js', 'donnees.js', 'fetes.js', 'config.js', 'manifest.webmanifest',
   'icones/icone-192.png', 'icones/icone-512.png', 'icones/apple-touch-icon.png'];
 

@@ -9,7 +9,7 @@
   var ficheId = null, fichePers = 2;
   var filtre = 'tous', indexSuggestion = 0;
   var M = Donnees.memoire;
-  var VERSION_APPLI = '3.3';
+  var VERSION_APPLI = '3.4';
   var CATEGORIES = ['Plat', 'Entrée', 'Soupe', 'Dessert', 'Apéro', 'Petit-déj', 'Enfants', 'Fête'];
   /* Ingrédients qui rendent une recette non végétarienne */
   var VIANDE = ['boeuf', 'steak', 'hache', 'porc', 'veau', 'agneau', 'gigot', 'poulet', 'volaille', 'dinde', 'canard', 'magret', 'lardon', 'jambon',
@@ -389,6 +389,29 @@
     filtre = b.getAttribute('data-filtre'); afficherRecettes();
   });
   $('recherche').addEventListener('input', afficherRecettes);
+  /* Pendant une recherche : la case remonte tout en haut et le reste s'efface,
+     pour que les résultats restent visibles au-dessus du clavier */
+  function modeRecherche(oui) {
+    $('vueRecettes').classList.toggle('enRecherche', oui);
+    document.body.classList.toggle('clavier', oui);
+    $('annulerRecherche').classList.toggle('masque', !oui);
+    if (oui) window.scrollTo(0, 0);
+  }
+  $('recherche').addEventListener('focus', function () { modeRecherche(true); });
+  $('recherche').addEventListener('blur', function () { setTimeout(function () { if (!$('recherche').value) modeRecherche(false); }, 200); });
+  $('recherche').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('recherche').blur(); });
+  $('annulerRecherche').addEventListener('click', function () { $('recherche').value = ''; afficherRecettes(); $('recherche').blur(); modeRecherche(false); });
+
+  /* Feuille du bas + clavier : la feuille reste au-dessus du clavier */
+  if (window.visualViewport) {
+    var ajusterFeuille = function () {
+      var f = $('fondChoix');
+      f.style.top = window.visualViewport.offsetTop + 'px';
+      f.style.height = window.visualViewport.height + 'px';
+    };
+    window.visualViewport.addEventListener('resize', ajusterFeuille);
+    window.visualViewport.addEventListener('scroll', ajusterFeuille);
+  }
 
   function importer(url) {
     url = String(url || '').trim();
@@ -560,7 +583,7 @@
   function ouvrirEditeur(id) {
     var r = id ? recette(id) : null;
     edition = {
-      id: id, nom: r ? r.nom : '', portions: r ? r.portions : (D.personnesDefaut || 4), temps: r ? r.temps : '', image: r ? r.image : '',
+      id: id, url: r ? r.url : '', nom: r ? r.nom : '', portions: r ? r.portions : (D.personnesDefaut || 4), temps: r ? r.temps : '', image: r ? r.image : '',
       categories: r ? r.categories.slice() : [],
       ingredients: r ? r.ingredients.map(ligneIngredient).join('\n') : '',
       etapes: r ? r.etapes.join('\n\n') : ''
@@ -577,6 +600,8 @@
         (e.image ? ' <button class="lienBtn" id="edSansPhoto" type="button">Retirer</button>' : '') + '</div></div>' +
         '<input type="file" id="edFichier" accept="image/*" class="masque">' +
       '<label for="edNom">Nom de la recette</label><input class="champ" id="edNom" value="' + esc(e.nom) + '" placeholder="Ex. Hachis parmentier de mamie">' +
+      '<label for="edUrl">Lien de la recette sur internet</label><input class="champ" id="edUrl" type="url" inputmode="url" value="' + esc(e.url) + '" placeholder="https://… (facultatif)">' +
+        '<div class="aide">Après avoir changé le lien, touche « 🔄 Relire sur le site » dans la fiche pour reprendre la photo ou la recette.</div>' +
       '<div class="ligne2"><div><label for="edPortions">Pour combien ?</label><input class="champ" id="edPortions" type="number" min="1" max="20" value="' + esc(e.portions) + '"></div>' +
         '<div><label for="edTemps">Temps total</label><input class="champ" id="edTemps" value="' + esc(e.temps) + '" placeholder="Ex. 45 min"></div></div>' +
       '<label>Catégories</label><div class="choixCat" id="edCats">' + CATEGORIES.map(function (c) {
@@ -589,7 +614,7 @@
       '<div class="actions" style="margin-top:22px"><button class="btn large" id="edOk2">Enregistrer</button></div>';
   }
   function lireEditeur() {
-    edition.nom = $('edNom').value.trim(); edition.portions = Number($('edPortions').value) || 2;
+    edition.nom = $('edNom').value.trim(); edition.url = ($('edUrl').value.match(/https?:\/\/[^\s"'<>]+/i) || [''])[0]; edition.portions = Number($('edPortions').value) || 2;
     edition.temps = $('edTemps').value.trim(); edition.ingredients = $('edIng').value; edition.etapes = $('edEtapes').value;
   }
   $('editeurContenu').addEventListener('click', function (ev) {
@@ -643,7 +668,7 @@
       .map(function (l) { return Donnees.lireIngredient(l); }).filter(function (i) { return i.nom; });
     var t = e.etapes.replace(/\r/g, '').trim();
     var etapes = (/\n\s*\n/.test(t) ? t.split(/\n\s*\n/) : t.split('\n')).map(function (x) { return x.trim(); }).filter(String);
-    var champs = { nom: e.nom, portions: e.portions, temps: e.temps, image: e.image, categories: e.categories, ingredients: ingredients, etapes: etapes };
+    var champs = { url: e.url, nom: e.nom, portions: e.portions, temps: e.temps, image: e.image, categories: e.categories, ingredients: ingredients, etapes: etapes };
     var r;
     if (e.id) {
       r = recette(e.id);
@@ -651,7 +676,7 @@
       appel('majRecette', r.id, champs).catch(signalerErreur);
       toast('✅ Recette modifiée');
     } else {
-      r = { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), url: '', note: '', favori: false, etoiles: 0, ajouteeLe: Date.now() };
+      r = { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), note: '', favori: false, etoiles: 0, ajouteeLe: Date.now() };
       Object.keys(champs).forEach(function (k) { r[k] = champs[k]; });
       D.recettes.unshift(r);
       appel('ajouterRecette', r).catch(signalerErreur);

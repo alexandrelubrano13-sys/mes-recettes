@@ -19,7 +19,7 @@
   var ONGLETS = [F_RECETTES, F_PLANNING, F_RAYONS, F_PLACARD, F_REGLAGES, F_HISTORIQUE, F_COURSES];
   var COL_RECETTES = ['id', 'url', 'nom', 'image', 'portions', 'temps', 'ingredients', 'etapes', 'ajouteeLe', 'note', 'favori', 'etoiles', 'categories'];
   /* Colonne de chaque champ modifiable d'une recette */
-  var COLONNE = { nom: 'C', image: 'D', portions: 'E', temps: 'F', ingredients: 'G', etapes: 'H', note: 'J', favori: 'K', etoiles: 'L', categories: 'M' };
+  var COLONNE = { url: 'B', nom: 'C', image: 'D', portions: 'E', temps: 'F', ingredients: 'G', etapes: 'H', note: 'J', favori: 'K', etoiles: 'L', categories: 'M' };
 
   /* ---------------------------------------------------------------- Modèles de magasin
      Rayons dans l'ordre du parcours : nom, emoji, mots-clés (sans accents, en minuscules).

@@ -83,6 +83,12 @@
   .ajout { display: flex; gap: 8px; margin-bottom: 10px; }
   .ajout input, .recherche, .champ { flex: 1; min-width: 0; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--ligne); font-size: 1rem; }
   .recherche { width: 100%; margin: 4px 0 10px; }
+  .ligneRecherche { display: flex; gap: 8px; align-items: center; }
+  .ligneRecherche .lienBtn { flex: none; margin-bottom: 6px; }
+  .enRecherche #bandeau, .enRecherche #suggestion, .enRecherche .ajout, .enRecherche #btnEcrire { display: none; }
+  .enRecherche .ligneRecherche { position: sticky; top: calc(58px + env(safe-area-inset-top)); z-index: 4; background: var(--fond); padding-top: 6px; }
+  .enRecherche .filtres { padding-top: 0; }
+  body.clavier nav { display: none; }
   .btn { border: none; border-radius: 14px; padding: 12px 16px; font-weight: 800; background: var(--prim); color: var(--prim-txt); transition: transform .12s, filter .2s; }
   .btn:active { transform: scale(.97); }
   .btn.second { background: var(--prim-clair); color: var(--prim); }
@@ -407,7 +413,8 @@
       <button class="btn" id="btnAjouter">Ajouter</button>
     </div>
     <button class="lienBtn" id="btnEcrire">✍️ Écrire une recette à la main</button>
-    <input type="search" class="recherche" id="recherche" placeholder="🔎 Chercher une recette ou un ingrédient">
+    <div class="ligneRecherche"><input type="search" class="recherche" id="recherche" placeholder="🔎 Chercher une recette ou un ingrédient" enterkeyhint="search">
+      <button class="lienBtn masque" id="annulerRecherche">Annuler</button></div>
     <div class="filtres" id="filtres"></div>
     <div id="listeRecettes"><div class="chargement">Chargement…</div></div>
   </section>
