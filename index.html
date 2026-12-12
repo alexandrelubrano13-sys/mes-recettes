@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Mes recettes</title>
+<meta name="description" content="Mes recettes, ma semaine de repas et ma liste de courses rangée dans l’ordre des rayons.">
+<meta name="theme-color" content="#2e7d32">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Recettes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+<style>
+  :root {
+    --fond: #faf7f0; --carte: #ffffff; --texte: #2b2a26; --doux: #77736a; --ligne: #e8e2d4;
+    --vert: #2e7d32; --vert-clair: #e7f2e3; --orange: #e8772e; --rouge: #c62828;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--fond); color: var(--texte); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; }
+  button { font: inherit; cursor: pointer; }
+  .masque { display: none !important; }
+
+  header { position: sticky; top: 0; z-index: 5; background: var(--vert); color: #fff; padding: 12px 16px; font-weight: 800; font-size: 1.15rem; display: flex; align-items: center; gap: 8px; }
+  main { max-width: 760px; margin: 0 auto; padding: 14px 16px 96px; }
+  nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 6; display: flex; background: #fff; border-top: 1px solid var(--ligne); padding-bottom: env(safe-area-inset-bottom); }
+  nav button { flex: 1; border: none; background: none; padding: 10px 4px 12px; font-size: .82rem; font-weight: 700; color: var(--doux); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  nav button .ico { font-size: 1.45rem; }
+  nav button.actif { color: var(--vert); }
+
+  .ajout { display: flex; gap: 8px; margin-bottom: 12px; }
+  .ajout input, .recherche { flex: 1; min-width: 0; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--ligne); background: #fff; font-size: 1rem; }
+  .recherche { width: 100%; margin-bottom: 14px; }
+  .btn { border: none; border-radius: 12px; padding: 12px 16px; font-weight: 800; background: var(--vert); color: #fff; }
+  .btn.second { background: var(--vert-clair); color: var(--vert); }
+  .btn.danger { background: #fdecea; color: var(--rouge); }
+  .btn.large { width: 100%; padding: 15px; font-size: 1.05rem; }
+  .btn:disabled { opacity: .5; }
+
+  .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 12px; }
+  .carte { background: var(--carte); border-radius: 16px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.08); border: none; padding: 0; text-align: left; color: inherit; }
+  .carte img, .carte .sansImg { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: var(--vert-clair); }
+  .carte .sansImg { display: flex; align-items: center; justify-content: center; font-size: 2.4rem; }
+  .carte .t { padding: 8px 10px 10px; font-weight: 700; font-size: .92rem; line-height: 1.25; }
+  .carte .m { padding: 0 10px 10px; font-size: .8rem; color: var(--doux); }
+  .vide { text-align: center; color: var(--doux); padding: 40px 10px; line-height: 1.5; }
+
+  /* Fenêtres plein écran */
+  .panneau { position: fixed; inset: 0; z-index: 20; background: var(--fond); overflow-y: auto; }
+  .panneau .barre { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--fond); border-bottom: 1px solid var(--ligne); }
+  .panneau .barre .titre { flex: 1; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .retour { border: none; background: #fff; border-radius: 50%; width: 42px; height: 42px; font-size: 1.3rem; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .contenu { max-width: 760px; margin: 0 auto; padding: 0 16px 40px; }
+  .photo { width: 100%; max-height: 300px; object-fit: cover; display: block; border-radius: 0 0 18px 18px; }
+  h1 { font-size: 1.35rem; margin: 14px 0 4px; line-height: 1.25; }
+  h2 { font-size: 1.05rem; margin: 22px 0 10px; }
+  .infos { color: var(--doux); font-size: .92rem; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+  .actions .btn { flex: 1; min-width: 130px; }
+
+  .personnes { display: inline-flex; align-items: center; gap: 4px; background: #fff; border: 1px solid var(--ligne); border-radius: 999px; padding: 3px; }
+  .personnes button { width: 34px; height: 34px; border-radius: 50%; border: none; background: var(--vert-clair); color: var(--vert); font-weight: 900; font-size: 1.1rem; }
+  .personnes span { min-width: 92px; text-align: center; font-weight: 700; font-size: .92rem; }
+
+  .ingredients { list-style: none; padding: 0; margin: 0; background: #fff; border-radius: 14px; overflow: hidden; }
+  .ingredients li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--ligne); }
+  .ingredients li:last-child { border-bottom: none; }
+  .ingredients .q { color: var(--doux); white-space: nowrap; text-align: right; }
+  .etapes { padding: 0; margin: 0; list-style: none; counter-reset: e; }
+  .etapes li { counter-increment: e; background: #fff; border-radius: 14px; padding: 12px 14px 12px 52px; margin-bottom: 10px; position: relative; line-height: 1.45; white-space: pre-line; }
+  .etapes li::before { content: counter(e); position: absolute; left: 12px; top: 12px; width: 28px; height: 28px; border-radius: 50%; background: var(--vert); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: .9rem; }
+
+  /* Semaine */
+  .reglageLigne { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff; border-radius: 14px; padding: 10px 14px; margin-bottom: 14px; font-weight: 700; }
+  .jour { margin-bottom: 14px; }
+  .jour .tete { display: flex; justify-content: space-between; align-items: center; font-weight: 800; margin-bottom: 6px; }
+  .jour .tete .aujourdhui { color: var(--orange); font-size: .8rem; margin-left: 6px; }
+  .jour .plus { border: 1px dashed #b8b09d; background: none; border-radius: 10px; padding: 6px 12px; color: var(--doux); font-weight: 700; }
+  .prevu { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 14px; padding: 8px; margin-bottom: 6px; }
+  .prevu img, .prevu .sansImg { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; background: var(--vert-clair); display: flex; align-items: center; justify-content: center; flex: none; }
+  .prevu .n { flex: 1; min-width: 0; font-weight: 700; font-size: .92rem; line-height: 1.25; }
+  .prevu .n small { display: block; color: var(--doux); font-weight: 600; margin-top: 4px; }
+  .prevu .x { border: none; background: none; color: var(--doux); font-size: 1.2rem; padding: 6px; }
+  .jourVide { color: #aaa396; font-size: .88rem; padding: 2px 2px 4px; }
+
+  /* Courses */
+  .bloc { background: #fff; border-radius: 14px; margin-bottom: 14px; overflow: hidden; }
+  .bloc .tete { padding: 10px 14px; font-weight: 800; background: var(--vert-clair); color: var(--vert); }
+  .bloc .tete.placard { background: #f1ede4; color: var(--doux); }
+  .coche { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--ligne); }
+  .coche input { width: 22px; height: 22px; accent-color: var(--vert); flex: none; }
+  .coche .n { flex: 1; min-width: 0; }
+  .coche .n small { display: block; color: var(--doux); font-size: .78rem; margin-top: 2px; }
+  .coche .q { font-weight: 700; white-space: nowrap; }
+  .coche.non .n, .coche.non .q { color: #aaa396; text-decoration: line-through; }
+  .option { display: flex; gap: 10px; align-items: flex-start; font-size: .9rem; color: var(--doux); margin: 10px 2px 14px; }
+  .option input { width: 20px; height: 20px; flex: none; margin-top: 1px; }
+
+  /* Choix d'une recette / d'un jour */
+  .fond { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; }
+  .feuille { width: 100%; max-width: 760px; max-height: 82vh; overflow-y: auto; background: var(--fond); border-radius: 20px 20px 0 0; padding: 16px 16px 26px; }
+  .feuille h3 { margin: 0 0 12px; }
+  .choix { display: flex; align-items: center; gap: 10px; width: 100%; background: #fff; border: none; border-radius: 14px; padding: 8px; margin-bottom: 8px; text-align: left; color: inherit; }
+  .choix img, .choix .sansImg { width: 50px; height: 50px; border-radius: 10px; object-fit: cover; background: var(--vert-clair); display: flex; align-items: center; justify-content: center; flex: none; }
+  .choix span { font-weight: 700; font-size: .92rem; }
+
+  /* Mode cuisine */
+  #cuisine { background: #1f2a1f; color: #fff; display: flex; flex-direction: column; }
+  #cuisine .barre { background: #1f2a1f; border-bottom-color: #2f3d2f; }
+  #cuisine .retour { background: #2f3d2f; color: #fff; }
+  #cuisine .num { font-weight: 800; color: #a5d6a7; }
+  #cuisine .texteEtape { flex: 1; padding: 22px 22px 10px; font-size: clamp(1.25rem, 5.2vw, 1.9rem); line-height: 1.45; white-space: pre-line; max-width: 820px; margin: 0 auto; width: 100%; }
+  #cuisine .minuteurs { display: flex; gap: 10px; flex-wrap: wrap; padding: 0 22px 12px; max-width: 820px; margin: 0 auto; width: 100%; }
+  #cuisine .minuteurs button { border: 2px solid #a5d6a7; background: none; color: #a5d6a7; border-radius: 999px; padding: 10px 16px; font-weight: 800; font-size: 1.05rem; }
+  #cuisine .minuteurs button.tourne { background: var(--orange); border-color: var(--orange); color: #fff; }
+  #cuisine .minuteurs button.fini { background: var(--rouge); border-color: var(--rouge); color: #fff; animation: clignote .8s infinite; }
+  @keyframes clignote { 50% { opacity: .55; } }
+  #cuisine .bas { display: flex; gap: 10px; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); max-width: 820px; margin: 0 auto; width: 100%; }
+  #cuisine .bas .btn { flex: 1; padding: 18px; font-size: 1.1rem; }
+  #cuisine .bas .btn.second { background: #2f3d2f; color: #fff; }
+  #ingCuisine { margin: 0 16px 10px; background: #2f3d2f; border-radius: 14px; padding: 6px 14px; max-width: 790px; align-self: center; width: calc(100% - 32px); }
+  #ingCuisine div { padding: 6px 0; border-bottom: 1px solid #3c4b3c; display: flex; justify-content: space-between; gap: 10px; }
+  #ingCuisine div:last-child { border-bottom: none; }
+  .petitBtn { border: none; background: #2f3d2f; color: #a5d6a7; border-radius: 10px; padding: 8px 12px; font-weight: 700; }
+
+  /* Note pour la prochaine fois */
+  .note { background: #fff8e1; border: 1px solid #f3d98a; border-radius: 14px; padding: 12px 14px; margin: 12px 0; line-height: 1.45; white-space: pre-line; }
+  .note b { display: block; margin-bottom: 4px; color: #8a6d00; }
+  .note button { border: none; background: none; color: #8a6d00; font-weight: 800; padding: 6px 0 0; text-decoration: underline; }
+  .zoneNote { width: 100%; min-height: 110px; padding: 12px; border-radius: 12px; border: 1px solid var(--ligne); font: inherit; resize: vertical; }
+  .carte .m .pastille { color: #8a6d00; }
+  #noteCuisine { margin: 0 16px 10px; background: #4a3f10; color: #fff3c4; border-radius: 14px; padding: 10px 14px; max-width: 790px; align-self: center; width: calc(100% - 32px); white-space: pre-line; font-weight: 600; }
+
+  /* Historique */
+  .fait { border: none; background: var(--vert); color: #fff; border-radius: 10px; padding: 7px 10px; font-weight: 800; font-size: .85rem; flex: none; }
+  .fait.ok { background: var(--vert-clair); color: var(--vert); }
+  .prevu.cuit { background: var(--vert-clair); }
+  .prevu.oublie { opacity: .55; }
+  .lienHisto { width: 100%; border: 1px solid var(--ligne); background: #fff; border-radius: 14px; padding: 12px 14px; font-weight: 800; color: var(--vert); margin-bottom: 14px; text-align: left; }
+  .jour .tete .passe { color: var(--doux); font-weight: 700; }
+
+  /* Réglages */
+  .reglages h2 { margin: 20px 0 8px; }
+  .reglages .aide { color: var(--doux); font-size: .88rem; margin: 0 0 10px; line-height: 1.4; }
+  .ligneRayon { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--ligne); }
+  .ligneRayon:first-child { border-top: none; }
+  .ligneRayon .n { flex: 1; min-width: 0; font-weight: 700; font-size: .94rem; }
+  .ligneRayon .num { color: var(--doux); font-weight: 700; width: 22px; text-align: right; }
+  .fleche { border: none; background: var(--vert-clair); color: var(--vert); border-radius: 10px; width: 38px; height: 38px; font-size: 1.1rem; font-weight: 900; }
+  .fleche:disabled { opacity: .3; }
+  .ligneEdit { display: flex; gap: 8px; margin-top: 10px; }
+  .ligneEdit input, .ligneEdit select { flex: 1; min-width: 0; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--ligne); background: #fff; font-size: 1rem; }
+  .puce { display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid var(--ligne); border-radius: 999px; padding: 6px 8px 6px 12px; margin: 0 6px 8px 0; font-size: .92rem; }
+  .puce button { border: none; background: #f1ede4; border-radius: 50%; width: 24px; height: 24px; color: var(--doux); }
+  .personne { background: #fff; border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+  .personne .lienTexte { width: 100%; margin: 8px 0; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--ligne); font-size: .8rem; color: var(--doux); background: #faf7f0; }
+  .personne .actions { margin: 0; }
+
+  /* Au magasin */
+  #magasin .contenu { padding-top: 12px; }
+  .pris { display: flex; align-items: center; gap: 14px; width: 100%; background: #fff; border: none; border-top: 1px solid var(--ligne); padding: 14px; text-align: left; color: inherit; font-size: 1.05rem; }
+  .pris .case { width: 28px; height: 28px; border-radius: 8px; border: 2px solid var(--vert); flex: none; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 900; }
+  .pris.fait .case { background: var(--vert); }
+  .pris .n { flex: 1; min-width: 0; font-weight: 700; }
+  .pris .n small { display: block; color: var(--doux); font-weight: 600; font-size: .8rem; margin-top: 2px; }
+  .pris .q { font-weight: 800; white-space: nowrap; }
+  .pris.fait .n, .pris.fait .q { color: #b3ad9f; text-decoration: line-through; }
+  .progres { height: 8px; background: var(--ligne); border-radius: 999px; overflow: hidden; margin: 0 0 14px; }
+  .progres div { height: 100%; background: var(--vert); transition: width .3s; }
+
+  /* Assistant de bienvenue */
+  #accueil .contenu { padding-top: 26px; max-width: 520px; }
+  #accueil h1 { font-size: 1.5rem; }
+  #accueil p { line-height: 1.5; }
+  .choixModele { display: block; width: 100%; text-align: left; background: #fff; border: 2px solid var(--ligne); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; font-weight: 700; color: inherit; }
+  .choixModele.actif { border-color: var(--vert); background: var(--vert-clair); }
+  .choixModele small { display: block; font-weight: 600; color: var(--doux); margin-top: 3px; }
+  .etapesAccueil { color: var(--doux); font-weight: 700; font-size: .85rem; margin-bottom: 6px; }
+
+  /* Appli : synchronisation, installation, connexion */
+  header { padding-top: calc(12px + env(safe-area-inset-top)); }
+  .panneau .barre { padding-top: calc(10px + env(safe-area-inset-top)); }
+  header .logo { width: 28px; height: 28px; border-radius: 7px; flex: none; }
+  .sync { margin-left: auto; font-size: .78rem; font-weight: 700; background: rgba(255,255,255,.18); border-radius: 999px; padding: 4px 10px; }
+  .ecranSimple .contenu { max-width: 520px; padding-top: calc(34px + env(safe-area-inset-top)); text-align: center; }
+  .ecranSimple h1 { font-size: 1.55rem; }
+  .ecranSimple p { line-height: 1.5; }
+  .ecranSimple .grosLogo { width: 104px; height: 104px; border-radius: 24px; box-shadow: 0 6px 18px rgba(0,0,0,.15); }
+  .ecranSimple .btn.large { margin-top: 10px; }
+  .ecranSimple .lien { border: none; background: none; color: var(--vert); font-weight: 800; padding: 14px; text-decoration: underline; }
+  .etapesInstall { text-align: left; background: #fff; border-radius: 16px; padding: 6px 16px; margin: 16px 0; }
+  .etapesInstall div { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--ligne); line-height: 1.45; }
+  .etapesInstall div:last-child { border-bottom: none; }
+  .etapesInstall b.n { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--vert); color: #fff; display: flex; align-items: center; justify-content: center; }
+  .encadre { text-align: left; background: #fff8e1; border: 1px solid #f3d98a; border-radius: 14px; padding: 12px 14px; margin: 14px 0; line-height: 1.45; font-size: .93rem; }
+  .compte { background: #fff; border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; line-height: 1.45; }
+  .compte .actions { margin: 10px 0 0; }
+
+  #toast { position: fixed; left: 50%; bottom: 86px; transform: translateX(-50%); z-index: 60; background: #2b2a26; color: #fff; padding: 12px 18px; border-radius: 12px; font-weight: 700; max-width: 90vw; text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  .chargement { text-align: center; padding: 50px 0; color: var(--doux); }
+</style>
+</head>
+<body>
+
+<header><img class="logo" src="icones/icone-192.png" alt=""> <span id="titreVue">Mes recettes</span><span id="etatSync" class="sync masque"></span></header>
+
+<main>
+  <section id="vueRecettes">
+    <div class="ajout">
+      <input type="text" id="lien" placeholder="Colle le lien d’une recette" autocomplete="off">
+      <button class="btn" id="btnAjouter">Ajouter</button>
+    </div>
+    <input type="search" class="recherche" id="recherche" placeholder="🔎 Chercher une recette ou un ingrédient">
+    <div id="listeRecettes"><div class="chargement">Chargement…</div></div>
+  </section>
+
+  <section id="vueSemaine" class="masque">
+    <div class="reglageLigne">
+      <span>Personnes par défaut</span>
+      <div class="personnes"><button data-pd="-1">−</button><span id="persDefaut">2</span><button data-pd="1">+</button></div>
+    </div>
+    <button class="lienHisto" id="btnHisto">🕘 Ce qu’on a mangé (historique)</button>
+    <div id="listeJours"></div>
+  </section>
+
+  <section id="vueCourses" class="masque">
+    <div id="choixRepas"></div>
+    <div id="listeCourses"></div>
+  </section>
+
+  <section id="vueReglages" class="masque reglages"></section>
+</main>
+
+<nav>
+  <button data-vue="Recettes" class="actif"><span class="ico">📚</span>Recettes</button>
+  <button data-vue="Semaine"><span class="ico">📅</span>Semaine</button>
+  <button data-vue="Courses"><span class="ico">🛒</span>Courses</button>
+  <button data-vue="Reglages"><span class="ico">⚙️</span>Réglages</button>
+</nav>
+
+<!-- Fiche recette -->
+<div id="fiche" class="panneau masque">
+  <div class="barre"><button class="retour" id="ficheRetour">←</button><div class="titre" id="ficheTitreBarre"></div></div>
+  <div id="ficheContenu"></div>
+</div>
+
+<!-- Mode cuisine -->
+<div id="cuisine" class="panneau masque">
+  <div class="barre">
+    <button class="retour" id="cuisineFermer">✕</button>
+    <div class="titre"><span class="num" id="cuisineNum"></span></div>
+    <button class="petitBtn" id="cuisineIng">Ingrédients</button>
+  </div>
+  <div id="noteCuisine" class="masque"></div>
+  <div id="ingCuisine" class="masque"></div>
+  <div class="texteEtape" id="cuisineTexte"></div>
+  <div class="minuteurs" id="cuisineMinuteurs"></div>
+  <div class="bas">
+    <button class="btn second" id="cuisinePrec">← Précédente</button>
+    <button class="btn" id="cuisineSuiv">Suivante →</button>
+  </div>
+</div>
+
+<!-- Choix (recette pour un jour, ou jour pour une recette) -->
+<div id="fondChoix" class="fond masque"><div class="feuille" id="feuilleChoix"></div></div>
+
+<!-- Au magasin : liste à cocher -->
+<div id="magasin" class="panneau masque">
+  <div class="barre"><button class="retour" id="magasinFermer">✕</button><div class="titre" id="magasinTitre">Au magasin</div></div>
+  <div class="contenu" id="magasinContenu"></div>
+</div>
+
+<!-- Historique -->
+<div id="histo" class="panneau masque">
+  <div class="barre"><button class="retour" id="histoFermer">←</button><div class="titre">Ce qu’on a mangé</div></div>
+  <div class="contenu" id="histoContenu" style="padding-top:12px"></div>
+</div>
+
+<!-- Premier lancement -->
+<div id="accueil" class="panneau masque"><div class="contenu" id="accueilContenu"></div></div>
+
+<!-- Installer l'appli (ouverte depuis le navigateur) -->
+<div id="installer" class="panneau ecranSimple masque"><div class="contenu" id="installerContenu"></div></div>
+<!-- Connexion Google -->
+<div id="connexion" class="panneau ecranSimple masque"><div class="contenu" id="connexionContenu"></div></div>
+<!-- Choix de la bibliothèque (nouvelle ou partagée) -->
+<div id="depart" class="panneau ecranSimple masque"><div class="contenu" id="departContenu"></div></div>
+
+<div id="toast" class="masque"></div>
+
+<script src="config.js"></script>
+<script src="donnees.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
