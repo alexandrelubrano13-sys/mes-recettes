@@ -9,7 +9,7 @@
   var ficheId = null, fichePers = 2;
   var filtre = 'tous', indexSuggestion = 0;
   var M = Donnees.memoire;
-  var VERSION_APPLI = '3.6';
+  var VERSION_APPLI = '3.7';
   var CATEGORIES = ['Plat', 'Entrée', 'Soupe', 'Dessert', 'Apéro', 'Petit-déj', 'Enfants', 'Fête'];
   /* Ingrédients qui rendent une recette non végétarienne */
   var VIANDE = ['boeuf', 'steak', 'hache', 'porc', 'veau', 'agneau', 'gigot', 'poulet', 'volaille', 'dinde', 'canard', 'magret', 'lardon', 'jambon',
@@ -384,7 +384,7 @@
     if (D.recettes.some(function (r) { return ingredientsDeSaison(r).length; })) f.push(['saison', '🥕 De saison']);
     if (D.recettes.some(estVege)) f.push(['vege', '🌱 Végé']);
     if (D.recettes.some(function (r) { return r.etoiles >= 4; })) f.push(['etoiles', '★ Les mieux notées']);
-    if (D.recettes.some(function (r) { return derniereFois(r.id); })) f.push(['faites', '✅ Déjà faites']);
+    if (D.recettes.some(function (r) { return !derniereFois(r.id); })) f.push(['pasfaites', '🆕 Pas encore faites']);
     [['entree', '🥗 Entrées'], ['plat', '🍲 Plats'], ['dessert', '🍰 Desserts']].forEach(function (t) {
       if (D.recettes.some(function (r) { return typePlat(r) === t[0]; })) f.push(['type:' + t[0], t[1]]);
     });
@@ -399,17 +399,10 @@
     if (filtre === 'saison') return ingredientsDeSaison(r).length > 0;
     if (filtre === 'vege') return estVege(r);
     if (filtre === 'etoiles') return r.etoiles >= 4;
-    if (filtre === 'faites') return !!derniereFois(r.id);
+    if (filtre === 'pasfaites') return !derniereFois(r.id);
     if (filtre.indexOf('cat:') === 0) return r.categories.indexOf(filtre.slice(4)) >= 0;
     if (filtre.indexOf('type:') === 0) return typePlat(r) === filtre.slice(5);
     return true;
-  }
-  /* « 3 fois · dernière il y a 5 j » */
-  function texteFaite(id) {
-    var d = derniereFois(id); if (!d) return '';
-    var nb = (D.historique || []).filter(function (h) { return h.id === id; }).length, n = joursEntre(d, aujourdhui());
-    var quand = n <= 0 ? 'aujourd’hui' : n === 1 ? 'hier' : n < 30 ? 'il y a ' + n + ' j' : 'le ' + dateDe(d).getDate() + ' ' + MOIS[dateDe(d).getMonth()];
-    return (nb > 1 ? nb + ' fois · ' : '') + quand;
   }
   function etoilesTexte(n) { return n ? '<span class="etoilesMini">' + '★★★★★'.slice(0, n) + '</span>' : ''; }
   function afficherRecettes() {
@@ -424,8 +417,6 @@
       return (r.ingredients || []).some(function (i) { return norm(i.nom).indexOf(q) >= 0; });
     });
     if (filtre === 'etoiles' || filtre === 'favoris') liste.sort(function (a, b) { return b.etoiles - a.etoiles; });
-    /* Déjà faites : la plus récemment cuisinée en premier */
-    if (filtre === 'faites') liste.sort(function (a, b) { var x = derniereFois(a.id), y = derniereFois(b.id); return x < y ? 1 : x > y ? -1 : 0; });
     if (!D.recettes.length) {
       $('listeRecettes').innerHTML = '<div class="vide">' + illus('assiette') + '<b>Aucune recette pour l’instant</b><br>Colle ci-dessus le lien d’une recette (HelloFresh, Marmiton, Cuisine AZ, 750g…) ou écris-la à la main.</div>';
       return;
@@ -434,7 +425,7 @@
     $('listeRecettes').innerHTML = '<div class="grille">' + liste.map(function (r, i) {
       return '<button class="carte" data-id="' + esc(r.id) + '" style="animation-delay:' + Math.min(i, 12) * 30 + 'ms">' + vignette(r) +
         (r.favori ? '<span class="coeurCarte">♥</span>' : '') +
-        '<div class="t">' + esc(r.nom) + '</div><div class="m">' + [filtre === 'faites' ? esc(texteFaite(r.id)) : esc(r.temps), etoilesTexte(r.etoiles), r.note ? '<span class="pastilleNote">📝</span>' : '']
+        '<div class="t">' + esc(r.nom) + '</div><div class="m">' + [esc(r.temps), etoilesTexte(r.etoiles), r.note ? '<span class="pastilleNote">📝</span>' : '']
           .filter(Boolean).join(' · ') + '</div></button>';
     }).join('') + '</div>';
   }
