@@ -1,0 +1,82 @@
+# Mes recettes — mise à jour par zip
+# On dépose un zip de mise à jour à la racine du dépôt : ce workflow l'ouvre, remplace les fichiers
+# (sans jamais toucher à config.js), supprime le zip, enregistre le tout et relance la publication du site.
+name: Mise à jour par zip
+
+on:
+  push:
+    paths:
+      - '*.zip'
+      - '.github/workflows/maj-zip.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: maj-zip
+  cancel-in-progress: false
+
+jobs:
+  ouvrir-le-zip:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Ouvrir le zip et remplacer les fichiers
+        id: zip
+        run: |
+          shopt -s nullglob
+          zips=( *.zip )
+          if [ ${#zips[@]} -eq 0 ]; then
+            echo "Aucun zip à la racine : rien à faire."
+            echo "change=non" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for z in "${zips[@]}"; do
+            echo "== $z"
+            tmp=$(mktemp -d)
+            unzip -q -o "$z" -d "$tmp"
+            # Les fichiers peuvent être à la racine du zip, ou dans un seul dossier
+            src="$tmp"
+            if [ ! -f "$src/index.html" ]; then
+              dossiers=( "$tmp"/*/ )
+              if [ ${#dossiers[@]} -eq 1 ] && [ -f "${dossiers[0]}index.html" ]; then src="${dossiers[0]}"; fi
+            fi
+            if [ ! -f "$src/index.html" ]; then
+              echo "::error::$z ne contient pas index.html : ce n'est pas une mise à jour de Mes recettes. Rien n'est remplacé."
+              exit 1
+            fi
+            # config.js est propre à ce dépôt (identifiants Google) : on ne l'écrase jamais
+            rm -f "$src/config.js"
+            rm -rf "$src/.github" "$src/__MACOSX"
+            cp -R "$src"/. .
+            git rm -q --cached "$z" 2>/dev/null || true
+            rm -f "$z"
+            rm -rf "$tmp"
+          done
+          echo "change=oui" >> "$GITHUB_OUTPUT"
+
+      - name: Enregistrer
+        if: steps.zip.outputs.change == 'oui'
+        run: |
+          version=$(grep -oP "VERSION_APPLI = '\K[^']+" app.js || echo "?")
+          git config user.name "Mes recettes (mise à jour)"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "Aucun changement."; exit 0; fi
+          git commit -q -m "Mise à jour Mes recettes $version (depuis le zip)"
+          git push
+          echo "Version $version enregistrée."
+
+      - name: Relancer la publication du site (GitHub Pages)
+        if: steps.zip.outputs.change == 'oui'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Un enregistrement fait par ce workflow ne relance pas toujours GitHub Pages tout seul : on le demande
+          gh api --method POST "/repos/${{ github.repository }}/pages/builds" >/dev/null \
+            && echo "Publication du site demandée." \
+            || echo "::warning::Publication non relancée automatiquement : vérifie l'onglet Actions (pages build and deployment) ou les réglages Pages."
