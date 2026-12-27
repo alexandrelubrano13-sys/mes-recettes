@@ -9,13 +9,16 @@
   var ficheId = null, fichePers = 2;
   var filtre = 'tous', indexSuggestion = 0;
   var M = Donnees.memoire;
-  var VERSION_APPLI = '3.5';
+  var VERSION_APPLI = '3.6';
   var CATEGORIES = ['Plat', 'Entrée', 'Soupe', 'Dessert', 'Apéro', 'Petit-déj', 'Enfants', 'Fête'];
   /* Ingrédients qui rendent une recette non végétarienne */
   var VIANDE = ['boeuf', 'steak', 'hache', 'porc', 'veau', 'agneau', 'gigot', 'poulet', 'volaille', 'dinde', 'canard', 'magret', 'lardon', 'jambon',
     'chorizo', 'bacon', 'saucisse', 'saucisson', 'merguez', 'chipolata', 'pancetta', 'coppa', 'speck', 'saumon', 'thon', 'cabillaud', 'colin',
     'merlu', 'lieu', 'truite', 'poisson', 'crevette', 'gambas', 'moule', 'saint-jacques', 'calamar', 'encornet', 'surimi', 'anchois', 'sardine',
     'foie gras', 'chapon', 'pintade', 'caille', 'lapin', 'escalope', 'filet mignon', 'roti', 'boulette', 'chair a saucisse', 'fond de veau',
+    'morteau', 'montbeliard', 'diot', 'andouille', 'boudin', 'cervelas', 'knack', 'francfort', 'kassler', 'lard', 'poitrine fumee', 'poitrine de porc',
+    'viande', 'kebab', 'gyros', 'nuggets', 'cordon bleu', 'rillettes', 'mortadelle', 'salami', 'rosette', 'bresaola', 'pastrami', 'porchetta',
+    'gesier', 'rognon', 'tripes', 'haddock', 'maquereau', 'hareng', 'dorade', 'lotte', 'langoustine', 'homard', 'crabe', 'seiche', 'poulpe', 'palourde', 'huitre',
     'bouillon de volaille', 'bouillon de boeuf', 'gesier', 'rillettes', 'knacki', 'quenelle'];
 
   function $(id) { return document.getElementById(id); }
@@ -139,6 +142,9 @@
   function estRapide(r) { var n = minutes(r.temps); return n > 0 && n <= 30; }
   function estVege(r) {
     if (!r.ingredients || !r.ingredients.length) return false;
+    /* Le nom compte aussi : « Rougail saucisses » n'est pas végé, même si l'ingrédient s'appelle « Morteau » */
+    var nom = norm(r.nom);
+    if (VIANDE.some(function (v) { return contientMot(nom, v); })) return false;
     return !r.ingredients.some(function (i) { var n = norm(i.nom); return VIANDE.some(function (v) { return contientMot(n, v); }); });
   }
   function ingredientsDeSaison(r) {
@@ -378,6 +384,7 @@
     if (D.recettes.some(function (r) { return ingredientsDeSaison(r).length; })) f.push(['saison', '🥕 De saison']);
     if (D.recettes.some(estVege)) f.push(['vege', '🌱 Végé']);
     if (D.recettes.some(function (r) { return r.etoiles >= 4; })) f.push(['etoiles', '★ Les mieux notées']);
+    if (D.recettes.some(function (r) { return derniereFois(r.id); })) f.push(['faites', '✅ Déjà faites']);
     [['entree', '🥗 Entrées'], ['plat', '🍲 Plats'], ['dessert', '🍰 Desserts']].forEach(function (t) {
       if (D.recettes.some(function (r) { return typePlat(r) === t[0]; })) f.push(['type:' + t[0], t[1]]);
     });
@@ -392,9 +399,17 @@
     if (filtre === 'saison') return ingredientsDeSaison(r).length > 0;
     if (filtre === 'vege') return estVege(r);
     if (filtre === 'etoiles') return r.etoiles >= 4;
+    if (filtre === 'faites') return !!derniereFois(r.id);
     if (filtre.indexOf('cat:') === 0) return r.categories.indexOf(filtre.slice(4)) >= 0;
     if (filtre.indexOf('type:') === 0) return typePlat(r) === filtre.slice(5);
     return true;
+  }
+  /* « 3 fois · dernière il y a 5 j » */
+  function texteFaite(id) {
+    var d = derniereFois(id); if (!d) return '';
+    var nb = (D.historique || []).filter(function (h) { return h.id === id; }).length, n = joursEntre(d, aujourdhui());
+    var quand = n <= 0 ? 'aujourd’hui' : n === 1 ? 'hier' : n < 30 ? 'il y a ' + n + ' j' : 'le ' + dateDe(d).getDate() + ' ' + MOIS[dateDe(d).getMonth()];
+    return (nb > 1 ? nb + ' fois · ' : '') + quand;
   }
   function etoilesTexte(n) { return n ? '<span class="etoilesMini">' + '★★★★★'.slice(0, n) + '</span>' : ''; }
   function afficherRecettes() {
@@ -409,6 +424,8 @@
       return (r.ingredients || []).some(function (i) { return norm(i.nom).indexOf(q) >= 0; });
     });
     if (filtre === 'etoiles' || filtre === 'favoris') liste.sort(function (a, b) { return b.etoiles - a.etoiles; });
+    /* Déjà faites : la plus récemment cuisinée en premier */
+    if (filtre === 'faites') liste.sort(function (a, b) { var x = derniereFois(a.id), y = derniereFois(b.id); return x < y ? 1 : x > y ? -1 : 0; });
     if (!D.recettes.length) {
       $('listeRecettes').innerHTML = '<div class="vide">' + illus('assiette') + '<b>Aucune recette pour l’instant</b><br>Colle ci-dessus le lien d’une recette (HelloFresh, Marmiton, Cuisine AZ, 750g…) ou écris-la à la main.</div>';
       return;
@@ -417,7 +434,7 @@
     $('listeRecettes').innerHTML = '<div class="grille">' + liste.map(function (r, i) {
       return '<button class="carte" data-id="' + esc(r.id) + '" style="animation-delay:' + Math.min(i, 12) * 30 + 'ms">' + vignette(r) +
         (r.favori ? '<span class="coeurCarte">♥</span>' : '') +
-        '<div class="t">' + esc(r.nom) + '</div><div class="m">' + [esc(r.temps), etoilesTexte(r.etoiles), r.note ? '<span class="pastilleNote">📝</span>' : '']
+        '<div class="t">' + esc(r.nom) + '</div><div class="m">' + [filtre === 'faites' ? esc(texteFaite(r.id)) : esc(r.temps), etoilesTexte(r.etoiles), r.note ? '<span class="pastilleNote">📝</span>' : '']
           .filter(Boolean).join(' · ') + '</div></button>';
     }).join('') + '</div>';
   }
@@ -862,8 +879,14 @@
     }
     $('listeJours').innerHTML = h;
   }
-  $('semPrec').addEventListener('click', function () { debutSemaine = plusJours(debutSemaine, -7); afficherSemaine(); });
-  $('semSuiv').addEventListener('click', function () { debutSemaine = plusJours(debutSemaine, 7); afficherSemaine(); });
+  /* La barre de la semaine reste en haut de l'écran ; en changeant de semaine on revient au lundi */
+  function changerSemaine(n) {
+    debutSemaine = plusJours(debutSemaine, 7 * n); afficherSemaine();
+    var v = $('vueSemaine'), haut = v.getBoundingClientRect().top + window.scrollY - 70;
+    if (window.scrollY > haut) window.scrollTo({ top: Math.max(0, haut), behavior: 'smooth' });
+  }
+  $('semPrec').addEventListener('click', function () { changerSemaine(-1); });
+  $('semSuiv').addEventListener('click', function () { changerSemaine(1); });
   $('listeJours').addEventListener('click', function (e) {
     var t = e.target.closest('[data-ajout],[data-pp],[data-retirer],[data-ouvrir],[data-faite]'); if (!t) return;
     if (t.hasAttribute('data-faite')) {
@@ -974,18 +997,56 @@
     return D.planning.filter(function (p) { return p.date >= a && recette(p.id) && !estCuisinee(p.id, p.date); })
       .sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : (x.repas === 'midi' ? -1 : 1); });
   }
+  /* Singulier « pour comparer » : oignons → oignon, poireaux → poireau, pommes de terre → pomme de terre.
+     Les mots qui finissent déjà par s ou x au singulier (riz, noix…) donnent la même chose au singulier et au pluriel. */
+  function singulier(t) {
+    return norm(t).split(' ').map(function (m) {
+      return m.length > 3 && /[sx]$/.test(m) && !/ss$/.test(m) ? m.slice(0, -1) : m;
+    }).join(' ');
+  }
+  /* Ce qui ne s'achète pas « à la cuillère » : dans les courses, juste le nom (« Cayenne en poudre ») */
+  function sansQuantiteCourses(u) {
+    var n = norm(u).replace(/\((s|x)\)$/, '');
+    return /^(cc|cs|c\.? ?a\.? ?[cs]\.?|cuil|pincee|pinc|soupcon|trait|filet|zeste|selon|qs|q\.s)/.test(n);
+  }
   function uniteBase(u) {
     var n = norm(u);
+    if (sansQuantiteCourses(u)) return { cle: 'sansq', mult: 1, aff: '' };
+    if (!n || /^pieces?(\((s|x)\))?$/.test(n)) return { cle: 'piece', mult: 1, aff: '' };
     var t = { g: ['g', 1], kg: ['g', 1000], mg: ['g', 0.001], ml: ['ml', 1], cl: ['ml', 10], dl: ['ml', 100], l: ['ml', 1000] };
     if (t[n]) return { cle: t[n][0], mult: t[n][1], aff: t[n][0] };
     if (/^selon/.test(n)) return { cle: 'gout', mult: 1, aff: '' };
-    return { cle: n, mult: 1, aff: u };
+    return { cle: singulier(n.replace(/\((s|x)\)$/, '')), mult: 1, aff: u };
   }
+  /* Produits que les mots-clés du magasin oublient souvent : rayon cherché par son nom, seulement si rien d'autre ne correspond */
+  var RAYONS_SECOURS = [
+    [/\b(morteau|montbeliard|saucisse fumee|saucisses fumees|diot|diots|andouille|andouillette|boudin|cervelas|knack|francfort|toulouse)\b/, /charcuterie.*libre|charcuterie/],
+    /* Épices : le rayon où se trouve le paprika */
+    [/\b(cayenne|piment d.espelette|ras el hanout|garam masala|cinq.epices|quatre.epices|cardamome|clou de girofle|clous de girofle|badiane|fenugrec|sumac|zaatar|za.atar)\b/, null, 'paprika'],
+  ];
   function rayonDe(nomNorm) {
-    var meilleur = null, long = 0;
+    var meilleur = null, long = 0, motGagnant = '';
     D.rayons.forEach(function (r, i) {
-      r.mots.forEach(function (m) { if (m.length > long && contientMot(nomNorm, m)) { meilleur = i; long = m.length; } });
+      r.mots.forEach(function (m) { if (m.length > long && contientMot(nomNorm, m)) { meilleur = i; long = m.length; motGagnant = m; } });
     });
+    /* « Saucisse de Morteau » : la Morteau compte plus que « saucisse » (boucherie),
+       sauf si « morteau » est écrit dans les mots-clés d'un rayon (choix de la famille) */
+    for (var k = 0; k < RAYONS_SECOURS.length; k++) {
+      if (!RAYONS_SECOURS[k][0].test(nomNorm) || RAYONS_SECOURS[k][0].test(motGagnant)) continue;
+      var idx = -1;
+      if (!RAYONS_SECOURS[k][1]) {
+        /* repéré par un mot-clé (« paprika ») plutôt que par le nom du rayon */
+        if (meilleur != null) break;
+        D.rayons.forEach(function (r, i) { if (idx < 0 && r.mots.indexOf(RAYONS_SECOURS[k][2]) >= 0) idx = i; });
+        if (idx >= 0) return idx;
+        continue;
+      }
+      var dejaCharcut = meilleur != null && RAYONS_SECOURS[k][1].test(norm(D.rayons[meilleur].nom));
+      if (dejaCharcut) break;
+      D.rayons.forEach(function (r, i) { if (idx < 0 && /libre/.test(norm(r.nom)) && RAYONS_SECOURS[k][1].test(norm(r.nom))) idx = i; });
+      if (idx < 0) D.rayons.forEach(function (r, i) { if (idx < 0 && RAYONS_SECOURS[k][1].test(norm(r.nom))) idx = i; });
+      if (idx >= 0) return idx;
+    }
     return meilleur;
   }
   function articles() {
@@ -994,17 +1055,26 @@
       if (D.courses.exclu[cleRepas(p)]) return;
       var r = recette(p.id), f = p.personnes / (r.portions || 2);
       r.ingredients.forEach(function (ing) {
-        var n = norm(ing.nom), u = uniteBase(ing.unite), cle = n + '|' + u.cle;
+        var n = norm(ing.nom), u = uniteBase(ing.unite), cle = singulier(n) + '|' + u.cle;
         var a = carte[cle];
         if (!a) {
-          a = carte[cle] = { cle: cle, nom: ing.nom, unite: u, qte: 0, aQte: false, recettes: [], rayon: rayonDe(n), placard: D.placard.indexOf(n) >= 0 };
+          a = carte[cle] = { cle: cle, nom: ing.nom, noms: [], unite: u, qte: 0, aQte: false, recettes: [], rayon: rayonDe(n), placard: estPlacard(n) };
           ordre.push(cle);
         }
-        if (ing.qte != null) { a.qte += ing.qte * f * u.mult; a.aQte = true; }
+        if (a.noms.indexOf(ing.nom) < 0) a.noms.push(ing.nom);
+        if (ing.qte != null && u.cle !== 'sansq') { a.qte += ing.qte * f * u.mult; a.aQte = true; }
         if (a.recettes.indexOf(r.nom) < 0) a.recettes.push(r.nom);
       });
     });
-    var liste = ordre.map(function (c) { return carte[c]; });
+    var liste = ordre.map(function (c) {
+      var a = carte[c];
+      /* Écrit au singulier et au pluriel : on affiche le pluriel s'il en faut plusieurs, sinon le singulier */
+      if (a.noms.length > 1) {
+        var pluriel = a.noms.filter(function (x) { return /[sx]$/i.test(x.trim()); })[0], sing = a.noms.filter(function (x) { return !/[sx]$/i.test(x.trim()); })[0];
+        a.nom = (a.aQte && a.unite.cle === 'piece' && a.qte > 1 ? pluriel : sing) || a.noms[0];
+      }
+      return a;
+    });
     D.courses.libres.forEach(function (l) {
       liste.push({ cle: 'libre|' + l.id, id: l.id, nom: l.nom, qteTexte: l.qte, libre: true, recettes: [], rayon: rayonDe(norm(l.nom)), placard: false });
     });
@@ -1022,6 +1092,7 @@
     var aff = /^piece/.test(c) || !c ? '' : uniteAff(a.unite.aff, n);
     return (n + ' ' + aff).trim();
   }
+  function estPlacard(n) { var s = singulier(n); return D.placard.some(function (p) { return singulier(p) === s; }); }
   function aAcheter(a) { return D.courses.achat[a.cle] !== undefined ? D.courses.achat[a.cle] : !a.placard; }
   function sousTitre(a) { return a.libre ? '<span class="libreTag">✍️ ajouté à la main</span>' : esc(a.recettes.join(' · ')); }
   function grouper(liste, avecPlacard) {

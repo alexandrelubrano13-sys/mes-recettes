@@ -193,7 +193,7 @@
   .choixCat button.on { background: var(--prim); border-color: var(--prim); color: var(--prim-txt); }
 
   /* ---------- Semaine ---------- */
-  .navSemaine { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .navSemaine { display: flex; align-items: center; gap: 10px; margin: 0 -16px 12px; padding: 8px 16px; position: sticky; top: calc(58px + env(safe-area-inset-top)); z-index: 4; background: var(--fond); border-bottom: 1px solid var(--ligne); }
   .navSemaine button { border: none; background: var(--carte); box-shadow: var(--ombre); width: 42px; height: 42px; border-radius: 50%; font-size: 1.3rem; font-weight: 800; flex: none; }
   .navSemaine div { flex: 1; text-align: center; font-weight: 800; }
   .navSemaine small { display: block; color: var(--doux); font-weight: 600; font-size: .8rem; }
