@@ -9,7 +9,7 @@
   var ficheId = null, fichePers = 2;
   var filtre = 'tous', indexSuggestion = 0;
   var M = Donnees.memoire;
-  var VERSION_APPLI = '3.8';
+  var VERSION_APPLI = '3.9';
   var CATEGORIES = ['Plat', 'Entrée', 'Soupe', 'Dessert', 'Apéro', 'Petit-déj', 'Enfants', 'Fête'];
   /* Ingrédients qui rendent une recette non végétarienne */
   var VIANDE = ['boeuf', 'steak', 'hache', 'porc', 'veau', 'agneau', 'gigot', 'poulet', 'volaille', 'dinde', 'canard', 'magret', 'lardon', 'jambon',
@@ -805,10 +805,16 @@
   /* Quel jour, midi ou soir ? */
   function choisirJour(id, pers) {
     ouvrirChoix('<h3>Quand ?</h3>' + joursAVenir(14).map(function (j) {
-      var n = D.planning.filter(function (p) { return p.date === j; }).length;
-      return '<div class="ligneJour"><div class="n">' + nomJour(j) + (j === aujourdhui() ? ' · aujourd’hui' : '') +
-        (n ? '<small>' + n + ' repas prévu' + (n > 1 ? 's' : '') + '</small>' : '') + '</div>' +
-        '<button data-jour="' + j + '" data-moment="midi">☀️ Midi</button><button data-jour="' + j + '" data-moment="soir">🌙 Soir</button></div>';
+      /* Ce qui est déjà prévu, midi et soir, pour voir où il reste de la place */
+      var prevu = function (m) {
+        return D.planning.filter(function (p) { return p.date === j && (p.repas || 'soir') === m && recette(p.id); })
+          .map(function (p) { return court(recette(p.id).nom, 22); });
+      };
+      var midi = prevu('midi'), soir = prevu('soir');
+      var lignes = (midi.length ? '<small>☀️ ' + esc(midi.join(', ')) + '</small>' : '') + (soir.length ? '<small>🌙 ' + esc(soir.join(', ')) + '</small>' : '');
+      return '<div class="ligneJour"><div class="n">' + nomJour(j) + (j === aujourdhui() ? ' · aujourd’hui' : '') + lignes + '</div>' +
+        '<button data-jour="' + j + '" data-moment="midi"' + (midi.length ? ' class="occupe"' : '') + '>☀️ Midi</button>' +
+        '<button data-jour="' + j + '" data-moment="soir"' + (soir.length ? ' class="occupe"' : '') + '>🌙 Soir</button></div>';
     }).join(''));
     $('feuilleChoix').onclick = function (e) {
       var b = e.target.closest('[data-jour]'); if (!b) return;
@@ -1095,6 +1101,25 @@
   /* Les mots-clés du modèle de magasin intégré à l'appli (mis à jour à chaque version) servent de secours
      quand les mots-clés du Google Sheet ne reconnaissent pas un produit (« Cantal AOP », « Rumsteack ») */
   var modeleSecours = null;
+  /* Où ce mot-clé apparaît-il dans le nom ? -1 si absent. Singulier et pluriel comptent pareil (« patates douces » / « patate douce ») */
+  function positionMot(nomNorm, mot) {
+    var m = new RegExp('(^|[^a-z])' + echappeRe(mot)).exec(nomNorm);
+    if (m) return m.index + m[1].length;
+    m = new RegExp('(^|[^a-z])' + echappeRe(singulier(mot))).exec(singulier(nomNorm));
+    return m ? m.index + m[1].length : -1;
+  }
+  /* Le mot-clé le plus long gagne ; à longueur égale, celui qui vient en premier (« pains au lait » : pain, pas lait) */
+  function meilleurMot(nomNorm, rayons) {
+    var res = { i: null, mot: '' }, long = 0, pos = 1e9;
+    rayons.forEach(function (r, i) {
+      r.mots.forEach(function (m) {
+        var p = positionMot(nomNorm, m);
+        if (p < 0) return;
+        if (m.length > long || (m.length === long && p < pos)) { res = { i: i, mot: m }; long = m.length; pos = p; }
+      });
+    });
+    return res;
+  }
   function rayonParModele(nomNorm) {
     var noms = D.rayons.map(function (r) { return norm(r.nom); });
     if (!modeleSecours || modeleSecours.pour !== noms.join('|')) {
@@ -1106,9 +1131,9 @@
       modeleSecours = { pour: noms.join('|'), rayons: mieux };
     }
     if (!modeleSecours.rayons) return null;
-    var trouve = null, long = 0;
-    modeleSecours.rayons.forEach(function (r) { r.mots.forEach(function (m) { if (m.length > long && contientMot(nomNorm, m)) { trouve = r; long = m.length; } }); });
-    if (!trouve) return null;
+    var mm = meilleurMot(nomNorm, modeleSecours.rayons);
+    if (mm.i == null) return null;
+    var trouve = modeleSecours.rayons[mm.i];
     var i = noms.indexOf(norm(trouve.nom));
     return i >= 0 ? i : null;
   }
@@ -1117,10 +1142,16 @@
     return r0 != null ? r0 : rayonParModele(nomNorm);
   }
   function rayonPrincipal(nomNorm) {
-    var meilleur = null, long = 0, motGagnant = '';
-    D.rayons.forEach(function (r, i) {
-      r.mots.forEach(function (m) { if (m.length > long && contientMot(nomNorm, m)) { meilleur = i; long = m.length; motGagnant = m; } });
-    });
+    var mm = meilleurMot(nomNorm, D.rayons), meilleur = mm.i, motGagnant = mm.mot;
+    /* Viennoiseries du petit-déjeuner (pains au lait, pains au chocolat) : le rayon de la brioche et du pain de mie,
+       sauf si un rayon a ce mot-clé écrit exprès */
+    if (/\b(pains? au lait|pains? au chocolat|chocolatines?|pains? brioches?)\b/.test(singulier(nomNorm)) || /\b(pains? au lait|pains? au chocolat)\b/.test(nomNorm)) {
+      if (!/au lait|au chocolat|chocolatine|brioche/.test(motGagnant)) {
+        var ip = -1;
+        D.rayons.forEach(function (r, i) { if (ip < 0 && (r.mots.indexOf('brioche') >= 0 || r.mots.indexOf('pain de mie') >= 0)) ip = i; });
+        if (ip >= 0) return ip;
+      }
+    }
     /* « Saucisse de Morteau » : la Morteau compte plus que « saucisse » (boucherie),
        sauf si « morteau » est écrit dans les mots-clés d'un rayon (choix de la famille) */
     for (var k = 0; k < RAYONS_SECOURS.length; k++) {
@@ -1198,7 +1229,18 @@
     var aff = /^piece/.test(c) || !c ? '' : uniteAff(a.unite.aff, n);
     return (n + ' ' + aff).trim();
   }
-  function estPlacard(n) { var s = singulier(n); return D.placard.some(function (p) { return singulier(p) === s; }); }
+  /* Ce qui suit un basique sans en faire un autre produit : « poivre noir moulu », « sel fin de Guérande » (pas « sucre glace ») */
+  var QUALIFS = /^((noir|blanc|gris|rose|moulu|du moulin|au moulin|en grain|fin|gro|de guerande|de mer|iode|fraichement moulu|frai|doux|demi.sel|extra vierge|vierge|neutre|de cuisine)( |$))+$/;
+  /* « Sel et de poivre » → sel + poivre, tous les deux des basiques */
+  function estPlacard(n) {
+    var parts = singulier(n).split(/ et | ou /).map(function (x) { return x.replace(/^(de |d'|du |des )/, '').trim(); }).filter(String);
+    return parts.length > 0 && parts.every(function (part) {
+      return D.placard.some(function (p) {
+        var sp = singulier(p);
+        return part === sp || (part.indexOf(sp + ' ') === 0 && QUALIFS.test(part.slice(sp.length + 1)));
+      });
+    });
+  }
   function aAcheter(a) { return D.courses.achat[a.cle] !== undefined ? D.courses.achat[a.cle] : !a.placard; }
   function sousTitre(a) { return a.libre ? '<span class="libreTag">✍️ ajouté à la main</span>' : esc(a.recettes.join(' · ')); }
   function grouper(liste, avecPlacard) {
