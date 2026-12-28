@@ -9,7 +9,7 @@
   var ficheId = null, fichePers = 2;
   var filtre = 'tous', indexSuggestion = 0;
   var M = Donnees.memoire;
-  var VERSION_APPLI = '3.7';
+  var VERSION_APPLI = '3.8';
   var CATEGORIES = ['Plat', 'Entrée', 'Soupe', 'Dessert', 'Apéro', 'Petit-déj', 'Enfants', 'Fête'];
   /* Ingrédients qui rendent une recette non végétarienne */
   var VIANDE = ['boeuf', 'steak', 'hache', 'porc', 'veau', 'agneau', 'gigot', 'poulet', 'volaille', 'dinde', 'canard', 'magret', 'lardon', 'jambon',
@@ -60,6 +60,57 @@
     img.replaceWith(d);
   }, true);
   function court(t, n) { t = String(t || ''); n = n || 26; return t.length > n ? t.slice(0, n - 1).trim() + '…' : t; }
+
+  /* ------------------------------------------------ Bouton « Coller » dans chaque champ de texte */
+  function peutColler(el) {
+    if (el.readOnly || el.disabled || el.getAttribute('data-coller')) return false;
+    if (el.tagName === 'TEXTAREA') return true;
+    var t = (el.getAttribute('type') || 'text').toLowerCase();
+    return ['text', 'url', 'email'].indexOf(t) >= 0 && !el.hasAttribute('list');
+  }
+  function coller(el) {
+    if (!navigator.clipboard || !navigator.clipboard.readText) { toast('Fais un appui long dans le champ, puis « Coller »'); el.focus(); return; }
+    navigator.clipboard.readText().then(function (t) {
+      if (!t || !t.trim()) { toast('Rien à coller : copie d’abord le texte'); return; }
+      if (el.tagName === 'TEXTAREA') {
+        var v = el.value;
+        if (!v.trim()) el.value = t.trim();
+        else if (el.getAttribute('data-vu') && typeof el.selectionStart === 'number') el.value = v.slice(0, el.selectionStart) + t + v.slice(el.selectionEnd);
+        else el.value = v.replace(/\s*$/, '') + '\n' + t.trim();
+      } else {
+        el.value = t.replace(/\s+/g, ' ').trim();
+      }
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      vibrer(15);
+      if (el.id === 'lien' && /https?:\x2f\x2f\S+/i.test(el.value)) importer(el.value);
+    }).catch(function () { toast('Autorise le presse-papiers, ou fais un appui long puis « Coller »', 4000); el.focus(); });
+  }
+  function equiperColler(el) {
+    el.setAttribute('data-coller', '1');
+    el.addEventListener('focus', function () { el.setAttribute('data-vu', '1'); });
+    var env = document.createElement('span');
+    env.className = 'avecColler' + (el.tagName === 'TEXTAREA' ? ' zone' : '');
+    el.parentNode.insertBefore(env, el);
+    env.appendChild(el);
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'btnColler'; b.textContent = '📋 Coller'; b.setAttribute('aria-label', 'Coller le texte copié');
+    b.addEventListener('pointerdown', function (e) { e.preventDefault(); });   /* le champ garde le curseur */
+    b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); coller(el); });
+    env.appendChild(b);
+  }
+  function equiperTout(racine) {
+    Array.prototype.forEach.call((racine || document).querySelectorAll('input, textarea'), function (el) { if (peutColler(el)) equiperColler(el); });
+  }
+  equiperTout(document);
+  new MutationObserver(function (liste) {
+    liste.forEach(function (m) {
+      Array.prototype.forEach.call(m.addedNodes, function (n) {
+        if (n.nodeType !== 1) return;
+        if ((n.tagName === 'INPUT' || n.tagName === 'TEXTAREA') && peutColler(n)) equiperColler(n); else if (n.querySelectorAll) equiperTout(n);
+      });
+    });
+  }).observe(document.body, { childList: true, subtree: true });
 
   /* ------------------------------------------------ Textes, nombres, unités */
   function norm(t) {
@@ -773,17 +824,19 @@
     /* Ce qui est déjà prévu pour ce repas : on propose d'abord ce qui manque (plat, puis entrée ou dessert) */
     var deja = D.planning.filter(function (p) { return p.date === jour && (p.repas || 'soir') === moment && recette(p.id); })
       .map(function (p) { return typePlat(recette(p.id)); });
-    var typeChoix = deja.indexOf('plat') < 0 ? 'plat' : 'tous';
+    var typeChoix = deja.indexOf('plat') < 0 ? 'plat' : 'tous', nouvelles = false;
     ouvrirChoix('<h3>' + nomJour(jour) + ' · ' + moment + '</h3>' +
       '<div class="filtres" id="typesChoix">' + [['tous', 'Tout'], ['entree', '🥗 Entrée'], ['plat', '🍲 Plat'], ['dessert', '🍰 Dessert']].map(function (t) {
         return '<button data-type="' + t[0] + '">' + t[1] + '</button>';
       }).join('') + '</div>' +
+      '<div class="filtres"><button data-nouv="1" id="nouvChoix">🆕 Pas encore faites</button></div>' +
       '<input type="search" class="recherche" id="chercheChoix" placeholder="🔎 Chercher">' +
       '<div id="listeChoix"></div>');
     function liste() {
       Array.prototype.forEach.call(document.querySelectorAll('#typesChoix button'), function (b) { b.classList.toggle('actif', b.getAttribute('data-type') === typeChoix); });
       var q = norm($('chercheChoix').value);
-      var l = D.recettes.filter(function (r) { return (!q || norm(r.nom).indexOf(q) >= 0) && (typeChoix === 'tous' || typePlat(r) === typeChoix); })
+      $('nouvChoix').classList.toggle('actif', nouvelles);
+      var l = D.recettes.filter(function (r) { return (!q || norm(r.nom).indexOf(q) >= 0) && (typeChoix === 'tous' || typePlat(r) === typeChoix) && (!nouvelles || !derniereFois(r.id)); })
         .sort(function (a, b) { return (b.favori ? 1 : 0) - (a.favori ? 1 : 0); });
       $('listeChoix').innerHTML = l.map(function (r) {
         return '<button class="choix" data-rid="' + esc(r.id) + '">' + vignette(r) + '<span>' + (r.favori ? '♥ ' : '') + esc(r.nom) + '<br>' + etiquetteType(r) + '</span></button>';
@@ -795,6 +848,7 @@
     $('feuilleChoix').onclick = function (e) {
       var t = e.target.closest('[data-type]');
       if (t) { typeChoix = t.getAttribute('data-type'); liste(); return; }
+      if (e.target.closest('[data-nouv]')) { nouvelles = !nouvelles; liste(); return; }
       var b = e.target.closest('[data-rid]'); if (!b) return;
       ajouterAuPlanning(jour, b.getAttribute('data-rid'), D.personnesDefaut, moment);
       fermerChoix();
@@ -1000,6 +1054,29 @@
     var n = norm(u).replace(/\((s|x)\)$/, '');
     return /^(cc|cs|c\.? ?a\.? ?[cs]\.?|cuil|pincee|pinc|soupcon|trait|filet|zeste|selon|qs|q\.s)/.test(n);
   }
+  /* Vraies unités de mesure ; un mot qui n'en est pas une (« pâte(s) » dans « 1 pâte(s) Brisée ») fait partie du nom */
+  var MESURES = /^(g|kg|mg|ml|cl|dl|l|cc|cs|c\.?c\.?|c\.?s\.?|c\.?a\.?c\.?|c\.?a\.?s\.?|pieces?|paquets?|sachets?|pots?|boites?|bottes?|tranches?|gousses?|feuilles?|brins?|tiges?|bouquets?|tasses?|verres?|portions?|barquettes?|boules?|bocal|bocaux|flacons?|tubes?|pincees?|cuil.*|rouleaux?|morceaux?|filets?|bouteilles?|litres?|kilos?|grammes?|selon.*|zestes?|traits?|soupcons?|qs|q\.s\.?|poignees?|doses?|briques?|canettes?|cubes?|blocs?|plaquettes?|tablettes?|carres?|branches?|bulbes?|tetes?|grappes?|noix|noisettes?|louches?|bols?|sachet.*|tranche.*)$/;
+  /* Corrige ce que l'import a mal découpé, pour les courses :
+     « C. à café d'herbes de Provence », « 1 pâte(s) Brisée », « Sel (une petite pincée…) », « Oignon(s) », « Oignon, émincé » */
+  function reparerIngredient(ing) {
+    var nom = String(ing.nom || ''), unite = String(ing.unite || ''), qte = ing.qte;
+    var m = nom.match(/^\s*(?:c\.?|cuil\.?|cuill[eè]res?)\s*(?:a|à)\s*(?:caf[eé]|soupe|c\b\.?|s\b\.?)\s*(?:rases?|bomb[ée]es?)?\s*(?:de |d'|d’|des )?(.+)$/i);
+    if (m) { nom = m[1]; unite = 'cc'; }
+    m = nom.match(/^\s*(?:pinc[ée]es?|soup[cç]ons?|traits?)\s+(?:de |d'|d’)(.+)$/i);
+    if (m) { nom = m[1]; unite = 'pincée(s)'; }
+    var u = unite.replace(/\((s|x)\)$/i, '').trim();
+    if (u && !MESURES.test(norm(u))) { nom = u + ' ' + nom.charAt(0).toLowerCase() + nom.slice(1); unite = ''; }
+    var pluriel = nom.replace(/\((s|x)\)/gi, '$1'), sing = nom.replace(/\((s|x)\)/gi, '');
+    var nettoyer = function (t) { t = t.replace(/\s*\([^)]*\)?/g, '').replace(/\s*,.*$/, '').replace(/\s+/g, ' ').trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
+    return { nom: nettoyer(sing), pluriel: nettoyer(pluriel), unite: unite, qte: qte };
+  }
+  /* Œufs entiers, jaunes, blancs : tout se compte en œufs à acheter */
+  function sorteOeuf(nomNorm) {
+    if (/^(gros |petits? |beaux? )?oeufs?( (entiers?|frais|bio|moyens?|extra.frais|de poule|plein air|fermiers?|durs?|calibre [a-z0-9]+))*$/.test(nomNorm)) return 'entier';
+    if (/^jaunes? d.?oeufs?/.test(nomNorm)) return 'jaune';
+    if (/^blancs? d.?oeufs?/.test(nomNorm)) return 'blanc';
+    return null;
+  }
   function uniteBase(u) {
     var n = norm(u);
     if (sansQuantiteCourses(u)) return { cle: 'sansq', mult: 1, aff: '' };
@@ -1011,11 +1088,35 @@
   }
   /* Produits que les mots-clés du magasin oublient souvent : rayon cherché par son nom, seulement si rien d'autre ne correspond */
   var RAYONS_SECOURS = [
-    [/\b(morteau|montbeliard|saucisse fumee|saucisses fumees|diot|diots|andouille|andouillette|boudin|cervelas|knack|francfort|toulouse)\b/, /charcuterie.*libre|charcuterie/],
+    [/\b(morteau|montbeliard|saucisse fumee|saucisses fumees|diot|diots|andouille|andouillette|boudin|cervelas|knack|francfort|toulouse|guanciale|lonzo|lomo|bresaola|grisons)\b|\b(joue|viande|jambon|filet|magret|noix)( de [a-z]+)? sechee?s?\b|\b(poitrine|lard|jambonneau|palette)( de porc)? fumee?s?\b/, /charcuterie.*libre|charcuterie/],
     /* Épices : le rayon où se trouve le paprika */
     [/\b(cayenne|piment d.espelette|ras el hanout|garam masala|cinq.epices|quatre.epices|cardamome|clou de girofle|clous de girofle|badiane|fenugrec|sumac|zaatar|za.atar)\b/, null, 'paprika'],
   ];
+  /* Les mots-clés du modèle de magasin intégré à l'appli (mis à jour à chaque version) servent de secours
+     quand les mots-clés du Google Sheet ne reconnaissent pas un produit (« Cantal AOP », « Rumsteack ») */
+  var modeleSecours = null;
+  function rayonParModele(nomNorm) {
+    var noms = D.rayons.map(function (r) { return norm(r.nom); });
+    if (!modeleSecours || modeleSecours.pour !== noms.join('|')) {
+      var mieux = null, score = 0;
+      (D.modeles && D.modeles.length ? D.modeles : ['Leclerc Ussel', 'Magasin classique']).forEach(function (m) {
+        var rs = Donnees.rayonsDuModele(m) || [], s = rs.filter(function (r) { return noms.indexOf(norm(r.nom)) >= 0; }).length;
+        if (s > score) { score = s; mieux = rs; }
+      });
+      modeleSecours = { pour: noms.join('|'), rayons: mieux };
+    }
+    if (!modeleSecours.rayons) return null;
+    var trouve = null, long = 0;
+    modeleSecours.rayons.forEach(function (r) { r.mots.forEach(function (m) { if (m.length > long && contientMot(nomNorm, m)) { trouve = r; long = m.length; } }); });
+    if (!trouve) return null;
+    var i = noms.indexOf(norm(trouve.nom));
+    return i >= 0 ? i : null;
+  }
   function rayonDe(nomNorm) {
+    var r0 = rayonPrincipal(nomNorm);
+    return r0 != null ? r0 : rayonParModele(nomNorm);
+  }
+  function rayonPrincipal(nomNorm) {
     var meilleur = null, long = 0, motGagnant = '';
     D.rayons.forEach(function (r, i) {
       r.mots.forEach(function (m) { if (m.length > long && contientMot(nomNorm, m)) { meilleur = i; long = m.length; motGagnant = m; } });
@@ -1045,25 +1146,39 @@
     repasAVenir().forEach(function (p) {
       if (D.courses.exclu[cleRepas(p)]) return;
       var r = recette(p.id), f = p.personnes / (r.portions || 2);
-      r.ingredients.forEach(function (ing) {
-        var n = norm(ing.nom), u = uniteBase(ing.unite), cle = singulier(n) + '|' + u.cle;
+      var oeufs = { entier: 0, jaune: 0, blanc: 0, vu: false };
+      r.ingredients.forEach(function (ing0) {
+        var ing = reparerIngredient(ing0);
+        var n = norm(ing.nom), u = uniteBase(ing.unite);
+        var so = (u.cle === 'piece' || u.cle === 'sansq') ? sorteOeuf(n) : null;
+        if (so) { oeufs.vu = true; if (ing.qte != null) oeufs[so] += ing.qte * f; return; }
+        var cle = singulier(n) + '|' + u.cle;
         var a = carte[cle];
         if (!a) {
-          a = carte[cle] = { cle: cle, nom: ing.nom, noms: [], unite: u, qte: 0, aQte: false, recettes: [], rayon: rayonDe(n), placard: estPlacard(n) };
+          a = carte[cle] = { cle: cle, nom: ing.nom, formes: [], unite: u, qte: 0, aQte: false, recettes: [], rayon: rayonDe(n), placard: estPlacard(n) };
           ordre.push(cle);
         }
-        if (a.noms.indexOf(ing.nom) < 0) a.noms.push(ing.nom);
+        a.formes.push(ing);
         if (ing.qte != null && u.cle !== 'sansq') { a.qte += ing.qte * f * u.mult; a.aQte = true; }
         if (a.recettes.indexOf(r.nom) < 0) a.recettes.push(r.nom);
       });
+      /* Dans une recette, jaunes et blancs viennent des mêmes œufs : entiers + le plus grand des deux */
+      if (oeufs.vu) {
+        var ce = 'oeuf|piece', ao = carte[ce];
+        if (!ao) { ao = carte[ce] = { cle: ce, nom: 'Œufs', formes: [{ nom: 'Œuf', pluriel: 'Œufs' }], unite: uniteBase(''), qte: 0, aQte: false, recettes: [], rayon: rayonDe('oeufs'), placard: estPlacard('oeufs') }; ordre.push(ce); }
+        var nbo = oeufs.entier + Math.max(oeufs.jaune, oeufs.blanc);
+        if (nbo > 0) { ao.qte += nbo; ao.aQte = true; }
+        if (ao.recettes.indexOf(r.nom) < 0) ao.recettes.push(r.nom);
+      }
     });
     var liste = ordre.map(function (c) {
       var a = carte[c];
-      /* Écrit au singulier et au pluriel : on affiche le pluriel s'il en faut plusieurs, sinon le singulier */
-      if (a.noms.length > 1) {
-        var pluriel = a.noms.filter(function (x) { return /[sx]$/i.test(x.trim()); })[0], sing = a.noms.filter(function (x) { return !/[sx]$/i.test(x.trim()); })[0];
-        a.nom = (a.aQte && a.unite.cle === 'piece' && a.qte > 1 ? pluriel : sing) || a.noms[0];
-      }
+      /* Singulier ou pluriel selon la quantité : « Oignons 3 », « Pomme de terre 1 » */
+      var plusieurs = a.aQte && a.unite.cle === 'piece' && a.qte > 1.01;
+      var pl = a.formes.filter(function (x) { return x.pluriel !== x.nom || /[sx]$/i.test(x.nom); })[0];
+      var sg = a.formes.filter(function (x) { return !/[sx]$/i.test(x.nom); })[0];
+      if (plusieurs) a.nom = pl ? (pl.pluriel !== pl.nom ? pl.pluriel : pl.nom) : a.formes[0].nom;
+      else a.nom = sg ? sg.nom : a.formes[0].nom;
       return a;
     });
     D.courses.libres.forEach(function (l) {

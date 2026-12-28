@@ -342,6 +342,12 @@
   .fleche { border: none; background: var(--prim-clair); color: var(--prim); border-radius: 10px; width: 38px; height: 38px; font-size: 1.1rem; font-weight: 900; }
   .fleche:disabled { opacity: .3; }
   .ligneEdit { display: flex; gap: 8px; margin-top: 10px; }
+  /* Bouton « Coller » dans les champs */
+  .avecColler { position: relative; display: block; flex: 1 1 auto; min-width: 0; }
+  .avecColler > input, .avecColler > textarea { width: 100%; box-sizing: border-box; padding-right: 92px !important; }
+  .btnColler { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 1px solid var(--ligne); background: var(--carte); color: var(--texte, inherit);
+    border-radius: 10px; padding: 6px 9px; font-size: .78rem; font-weight: 700; line-height: 1; cursor: pointer; z-index: 1; }
+  .avecColler.zone .btnColler { top: 8px; transform: none; }
   .ligneEdit input, .ligneEdit select { flex: 1; min-width: 0; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--ligne); font-size: 1rem; }
   .puce { display: inline-flex; align-items: center; gap: 6px; background: var(--carte); border: 1px solid var(--ligne); border-radius: 999px; padding: 6px 8px 6px 12px; margin: 0 6px 8px 0; font-size: .92rem; }
   .puce button { border: none; background: var(--carte2); border-radius: 50%; width: 24px; height: 24px; color: var(--doux); }
@@ -414,7 +420,7 @@
     <div id="bandeau"></div>
     <div id="suggestion"></div>
     <div class="ajout">
-      <input type="text" id="lien" placeholder="Colle le lien d’une recette" autocomplete="off">
+      <input type="text" id="lien" placeholder="Lien d’une recette" autocomplete="off">
       <button class="btn" id="btnAjouter">Ajouter</button>
     </div>
     <button class="lienBtn" id="btnEcrire">✍️ Écrire une recette à la main</button>
